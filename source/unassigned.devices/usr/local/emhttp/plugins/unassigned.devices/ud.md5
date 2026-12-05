@@ -45,7 +45,7 @@ c6f82243a5d86242d36f1d62c858113d  ./include/script.php
 945ca9a8477398d23d43f52133c27bf9  ./scripts/luks_uuid.sh
 85c9f6d9ce1f789729aa32b70c249fc6  ./scripts/mkmbr.sh
 522b8e42a267d0a950c86961a089eae0  ./scripts/rc.settings
-3eb3131e23557c56dbc4e92d1f2ef419  ./scripts/rc.started
+2f6e34f03a24b00bd987a47b8d17f226  ./scripts/rc.started
 4fcdfd8af198c595e9b36db07f8569ec  ./scripts/rc.unassigned
 d14e43cfd7d76f624ea9c0dbdb03ba88  ./scripts/ud_diagnostics
 dc69c8def873fd7b82ea1279cf159da3  ./scripts/update.php

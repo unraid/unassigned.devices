@@ -15,6 +15,7 @@ while [ $seconds -le 120 ]; do
 		break
 	fi
 	sleep 1.0
+	seconds=$((seconds + 1))
 done
 
 # If the gateway is not found, we can't mount remote shares
