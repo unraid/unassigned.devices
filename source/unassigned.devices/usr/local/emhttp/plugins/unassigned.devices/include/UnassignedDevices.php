@@ -425,36 +425,44 @@ function make_mount_button($device) {
 	}
 
 	/* Set up the mount button operation and text. */
-	$buttonFormat = "<button device='".$device['device']."' class='mount' context='%s' role='%s' %s><i class='%s'></i>%s</button>";
+	$buttonFormat = "<button device='".$device['device']."' class='mount%s' context='%s' role='%s' %s%s><i class='%s'></i>%s</button>";
 
 	/* Initialize variables. */
 	$role			= "";
 	$text			= "";
 	$class			= "";
+	$tip			= "";
 	$spinner_class	= "fa fa-spinner fa-spin orb";
 	$ban_class		= "fa fa-ban orb";
+
+	/* Tooltip when the mount button is disabled in Device Settings. */
+	$disable_mount_tip	= _('Mount and Unmount are turned off for this device with Disable Mount Button in Device Settings');
 
 	switch (true) {
 		case ($pass_through):
 			$class		= $ban_class;
 			$disable	= true;
 			$text		= _('Passed');
+			$tip		= _('The device is marked as passed through to a VM or Docker container in Device Settings, so it is not mounted here');
 			break;
 
 		case ($no_partition):
 			$class		= $ban_class;
 			$disable	= true;
 			$text		= _('Partition');
+			$tip		= _('The file system is on the whole disk, without a partition, so it is not mounted here');
 			break;
 
 		case ($pool_disk):
 			$disable	= true;
 			$text		= _('Pool');
+			$tip		= _('The disk is a member of a btrfs pool that is mounted with another disk');
 			break;
 
 		case (($device['size'] == 0) && (! $zvol_device)):
 			$disable	= true;
 			$text		= _('Mount');
+			$tip		= _('The device reports a size of 0');
 			break;
 
 		case ($device['array_disk']):
@@ -462,41 +470,48 @@ function make_mount_button($device) {
 			$class		= $ban_class;
 			$disable	= true;
 			$text		= _('Array');
+			$tip		= _('The disk is assigned in Unraid (array, pool or boot device)');
 			break;
 
 		case ($not_udev):
 			$class		= $ban_class;
 			$disable	= true;
 			$text		= _('Udev');
+			$tip		= _('udev and lsblk report different file system types for this device');
 			break;
 
 		case ($not_unmounted):
 			$class		= $ban_class;
 			$disable	= true;
 			$text		= _('Reboot');
+			$tip		= _('The mount point is mounted, but not by this device (for example the disk was removed before it was unmounted): reboot to clear it');
 			break;
 
 		case ($preclearing):
 			$disable	= true;
 			$text		= _('Preclear');
+			$tip		= _('A preclear is running on this disk');
 			break;
 
 		case ($is_formatting):
 			$class		= $spinner_class;
 			$disable	= true;
 			$text		= _('Formatting');
+			$tip		= _('The disk is being formatted');
 			break;
 
 		case ($is_clearing):
 			$class		= $spinner_class;
 			$disable	= true;
 			$text		= _('Clearing');
+			$tip		= _('The disk is being cleared');
 			break;
 
 		case ($format):
 			$role		= 'format';
 			$disable 	= false;
 			$text		= _('Format');
+			$tip		= _('The disk has no partitions: click to create a partition and format it (needs Destructive Mode in the Unassigned Devices settings)');
 			break;
 
 		case ($is_mounting):
@@ -504,6 +519,7 @@ function make_mount_button($device) {
 			$role		= 'mount';
 			$disable	= true;
 			$text		= _('Mounting');
+			$tip		= _('Mount in progress');
 			break;
 
 		case ($is_unmounting):
@@ -511,6 +527,7 @@ function make_mount_button($device) {
 			$role		= 'umount';
 			$disable	= true;
 			$text		= _('Unmounting');
+			$tip		= _('Unmount in progress');
 			break;
 
 		case ($mounted):
@@ -519,24 +536,51 @@ function make_mount_button($device) {
 				$role		= 'mount';
 				$disable	= true;
 				$text		= _('Running');
+				$tip		= _('The device script is running');
 			} else {
 				$class		= $disable_mount ? $ban_class : "";
 				$role		= 'umount';
 				$disable 	= $disable_mount ? true : $disable;
 				$text		= _('Unmount');
+				$tip		= $disable_mount ? $disable_mount_tip : _('Click to unmount');
 			}
 			break;
 
 		default:
 			$class		= $disable_mount ? $ban_class : "";
 			$role		= 'mount';
-			$disable 	= $disable_mount ? true : $disable;
 			$text 		= _('Mount');
+			if ($disable_mount) {
+				$tip		= $disable_mount_tip;
+			} else if ($disable) {
+				/* No partition (or volume) has a file system that UD can mount. */
+				$text	= _('No FS');
+				$tip		= _('No file system was found that Unassigned Devices can mount');
+				if ($context == "disk") {
+					$tip	.= ". "._('To use this disk, clear it with Clear Disk (the red X after the serial number, shown when Destructive Mode is enabled in the Unassigned Devices settings), then format it').". "._('Clear Disk removes every partition and a preclear signature, so first make sure nothing on the disk is needed');
+				}
+			} else if ($context == "disk") {
+				/* List the partitions that will be mounted, with their file system. */
+				$parts	= [];
+				foreach ($device['partitions'] as $part) {
+					if ($part['fstype']) {
+						$parts[]	= _('Partition')." ".$part['part']." (".($part['file_system'] ?: $part['fstype']).")";
+					}
+				}
+				$tip		= _('Click to mount').": ".implode(", ", $parts);
+			} else {
+				$tip		= _('Click to mount')." (".($device['file_system'] ?: $device['fstype']).")";
+			}
+			$disable 	= $disable_mount ? true : $disable;
 			break;
 	}
 
-	/* Build the mount button. */
-	$button = sprintf($buttonFormat, $context, $role, ($disable ? "disabled" : ""), $class, $text);
+	/* Build the mount button.  The reason shows in a tooltip (tooltipster, bound in UnassignedDevices.page, takes it from the title) and is part of the accessible name. */
+	$tip_attr	= "";
+	if ($tip) {
+		$tip_attr	= " title='".htmlspecialchars($tip, ENT_QUOTES | ENT_SUBSTITUTE)."' aria-label='".htmlspecialchars($text.": ".$tip, ENT_QUOTES | ENT_SUBSTITUTE)."'";
+	}
+	$button = sprintf($buttonFormat, ($tip ? " tooltip" : ""), $context, $role, ($disable ? "disabled" : ""), $tip_attr, $class, $text);
 
 	return $button;
 }
