@@ -125,10 +125,10 @@ if (isset($_GET['s'])) {
 	$ntfs3_driver		= get_config($ud_device, "ntfs3_driver.".$partition);
 	$compress_option	= get_config($ud_device, "compress_option.".$partition);
 
-	/* The file system on an encrypted disk is not known until it is opened, so the compression type is set when it is mounted. */
+	/* The saved value only means on or off.  The compression type is set from the file system when the disk is mounted. */
 	$compress_fs		= in_array($fstype, ["btrfs", "zfs", "crypto_LUKS"]);
-	if (($fstype == "crypto_LUKS") && ($compress_option)) {
-		$compress_option	= "zlib";
+	if ($compress_option) {
+		$compress_option	= ($fstype == "zfs") ? "lz4" : "zlib";
 	}
 } else if (isset($_GET['d'])) {
 	/* Remote shares. */
@@ -431,7 +431,7 @@ _(Mount with compress option)_?
 
 <?if (($disk_setting) && ($compress_fs) && (! $mounted)):?>
 :compress_option_plug:
-> Select 'Yes' to mount a BTRFS or ZFS disk with the compress option.  Compression for BTRFS is 'zlib' and for ZFS is 'lz4'.  On an encrypted disk this only applies if the encrypted file system is BTRFS or ZFS.
+> Select 'Yes' to mount a BTRFS or ZFS disk with the compress option.  Compression for BTRFS is 'zlib' and for ZFS is 'lz4'.  On an encrypted disk this only applies if the encrypted file system is BTRFS or ZFS.  ZFS keeps its compression setting on the pool, so selecting 'No' later does not turn it off.
 :end
 <?endif;?>
 
