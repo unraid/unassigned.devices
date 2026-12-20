@@ -255,7 +255,7 @@ function unassigned_mount() {
 					/* If remote share is already mounting or unmounting, skip to the next one. */
 					if (($info['mounting']) || ($info['unmounting'])) {
 						/* Another mount of this share may still fail, so check it again on the next try. */
-						if ($info['mounting']) {
+						if (($info['mounting']) && (($DEVNAME == "auto") || ($DEVNAME == "autoshares"))) {
 							$result	= "failure";
 						}
 						continue;
@@ -297,12 +297,16 @@ function unassigned_mount() {
 					unassigned_log("Remote Share found with the following attributes: ".(implode(', ', array_map(function($v, $k){$v = ((strpos($k, "pass") !== false) || ((strpos($k, "user") !== false) && (strpos($k, "user_command") === false))) ? "*******" : $v; return "$k='$v'"; }, $info, array_keys($info)))), $GLOBALS['UDEV_DEBUG']);
 
 					unassigned_log("Mounting Remote Share '{$info['device']}'...");
+					$share_mounted	= false;
 
 					/* Mount the remote share. */
 					if ($info['invalid']) {
 						/* If the cofiguration is invalid, don't mount the device. */
 						unassigned_log("Warning: Device '".$info['device']."' has an invalid configuration and can not be mounted.");
+						removeFile($mounting_file);
 					} else if (do_mount($info)) {
+						$share_mounted	= true;
+
 						if ($info['smb_share']) {
 							/* Add smb share for the remote share. */
 							add_smb_share($info['mountpoint'], ($info['fstype'] == "root"));
@@ -319,22 +323,28 @@ function unassigned_mount() {
 							unassigned_log("Device '".$info['device']."' is not set to be shared.");
 						}
 
+						/* This share is mounted.  Unmounting skips a share that is still marked as mounting. */
+						removeFile($mounting_file);
+
 						/* Execute remote mount script with add action. */
 						execute_script($info, "ADD");
 					} else {
+						removeFile($mounting_file);
+
 						/* Execute remote mount script with error mount action. */
 						execute_script($info, "ERROR_MOUNT");
 
 						$result	= "failure";
 					}
 
-					/* This share is done.  Unmounting skips a share that is still marked as mounting. */
-					removeFile($mounting_file);
-
 					/* If the array was stopped while this share was being mounted, it was not unmounted with the others. */
-					if ( (($DEVNAME == "auto") || ($DEVNAME == "autoshares")) && (trim(@file_get_contents($array_stop_file) ?: "") !== $array_stop) ) {
-						unassigned_log("The array was stopped.  Unmounting Remote Share '".$device."'.");
-						exec(DOCROOT."/plugins/unassigned.devices/scripts/rc.unassigned umount ".escapeshellarg($device)." >/dev/null 2>&1");
+					$last_stop	= trim(@file_get_contents($array_stop_file) ?: "");
+					if ( (($DEVNAME == "auto") || ($DEVNAME == "autoshares")) && ($share_mounted) && ($last_stop !== $array_stop) ) {
+						/* Leave it mounted if the array has been started again. */
+						if (trim(@file_get_contents("/tmp/unassigned.devices/array_start") ?: "") !== $last_stop) {
+							unassigned_log("The array was stopped.  Unmounting Remote Share '".$device."'.");
+							exec(DOCROOT."/plugins/unassigned.devices/scripts/rc.unassigned umount ".escapeshellarg($device)." >/dev/null 2>&1");
+						}
 						break 2;
 					}
 				}
