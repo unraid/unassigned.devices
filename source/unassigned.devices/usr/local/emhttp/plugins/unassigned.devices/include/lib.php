@@ -4311,6 +4311,28 @@ function check_for_duplicate_share($dev, $mountpoint, $mounting = false) {
 	return $rc;
 }
 
+/* Rename the zfs pool on a device that is not mounted.  Only use the pool on this device, another pool can have the same name. */
+function rename_zfs_pool($dev, $new_name) {
+	$pool_name	= MiscUD::zfs_pool_name($dev);
+	if (! $pool_name) {
+		unassigned_log("Warning: Cannot determine Pool Name of '".$dev."'");
+		return;
+	}
+
+	$output	= [];
+	$rc		= 0;
+	exec("/usr/sbin/zpool import -d ".escapeshellarg($dev)." -N ".escapeshellarg($pool_name)." ".escapeshellarg($new_name)." 2>&1", $output, $rc);
+
+	/* If the import failed, a pool with the new name is not the one on this device. */
+	if ($rc) {
+		unassigned_log("Warning: Cannot rename pool '".$pool_name."' to '".$new_name."': ".implode(" ", $output));
+		return;
+	}
+	sleep(1);
+
+	shell_exec("/usr/sbin/zpool export ".escapeshellarg($new_name));
+}
+
 /* Change disk mount point and update the physical disk label. */
 function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 	global $paths, $var;
@@ -4335,14 +4357,7 @@ function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 
 				case 'zfs';
 					/* Change the pool name. */
-					$pool_name	= MiscUD::zfs_pool_name($dev);
-					shell_exec("/usr/sbin/zpool export ".escapeshellarg($pool_name));
-					sleep(1);
-
-					shell_exec("/usr/sbin/zpool import -N ".escapeshellarg($pool_name)." ".escapeshellarg($mountpoint));
-					sleep(1);
-
-					shell_exec("/usr/sbin/zpool export ".escapeshellarg($mountpoint));
+					rename_zfs_pool($dev, $mountpoint);
 					break;
 
 				case 'ntfs';
@@ -4366,6 +4381,14 @@ function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 
 					/* Set the partition label. */
 					$mapper	= safe_name(basename($mountpoint));
+
+					/* Don't change or close another device that is already open with this name. */
+					if (file_exists("/dev/mapper/".$mapper)) {
+						unassigned_log("Warning: Cannot change the disk label on device '".basename($dev)."', '/dev/mapper/".$mapper."' is already in use.");
+						$rc = false;
+						break;
+					}
+
 					$cmd	= "luksOpen ".escapeshellarg($dev)." ".escapeshellarg($mapper);
 					$pass	= decrypt_data(get_config($serial, "pass"));
 					if (! $pass) {
@@ -4409,20 +4432,7 @@ function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 
 							case "zfs":
 								/* Change the pool name. */
-								/* The pool is on the opened device.  Don't go on without a pool name. */
-								$pool_name	= MiscUD::zfs_pool_name($mapper_dev);
-								if (! $pool_name) {
-									unassigned_log("Warning: Cannot determine Pool Name of '".$mapper_dev."'");
-									break;
-								}
-
-								shell_exec("/usr/sbin/zpool export ".escapeshellarg($pool_name));
-								sleep(1);
-
-								shell_exec("/usr/sbin/zpool import -N ".escapeshellarg($pool_name)." ".escapeshellarg($mountpoint));
-								sleep(1);
-
-								shell_exec("/usr/sbin/zpool export ".escapeshellarg($mountpoint));
+								rename_zfs_pool($mapper_dev, $mountpoint);
 								break;
 
 							default:
