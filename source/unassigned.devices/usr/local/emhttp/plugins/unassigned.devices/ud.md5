@@ -23,8 +23,8 @@ fc71f2657e63cdc61f4447cc7d34b523  ./assets/unassigned.css
 326607042a53fc201de46dbfad5764f1  ./ca.md5
 0b52ca40261dba7fb9292885fd078822  ./default.cfg
 23801ff61bc1ef95336c0216fbaa0aa3  ./event/disks_mounted
-f243e5dbf593ff71b68f2b13ec614259  ./event/started
-f218bb2abca080d2872ab41e269898fb  ./event/stopping_svcs
+7f458d687d21aeaccd1ebba5445d16ba  ./event/started
+6cf3c7c1ff99290be32ff416a75edbe8  ./event/stopping_svcs
 0db461574e8d96587f62be9d09c95304  ./event/svcs_restarted
 d75b14c66a5e78dd8ca440b7926ebcbe  ./icons/disk.png
 6abc87f8f019b69ce84bcb08e60b870e  ./icons/historical.png
@@ -46,8 +46,8 @@ c6f82243a5d86242d36f1d62c858113d  ./include/script.php
 945ca9a8477398d23d43f52133c27bf9  ./scripts/luks_uuid.sh
 85c9f6d9ce1f789729aa32b70c249fc6  ./scripts/mkmbr.sh
 522b8e42a267d0a950c86961a089eae0  ./scripts/rc.settings
-3eb3131e23557c56dbc4e92d1f2ef419  ./scripts/rc.started
-4fcdfd8af198c595e9b36db07f8569ec  ./scripts/rc.unassigned
+48f9a8b4c558ede95fe35e80c3cdc095  ./scripts/rc.started
+9942f6bbffb9ffa03d3eea5be9f45c03  ./scripts/rc.unassigned
 d14e43cfd7d76f624ea9c0dbdb03ba88  ./scripts/ud_diagnostics
 dc69c8def873fd7b82ea1279cf159da3  ./scripts/update.php
 100c0408ab44d3b58bffad27a99f6416  ./udev/99_persistent_unassigned.rules
