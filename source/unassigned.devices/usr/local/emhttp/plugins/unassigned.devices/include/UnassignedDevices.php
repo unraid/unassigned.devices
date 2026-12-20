@@ -90,6 +90,54 @@ function inactive_icon($icon, $tip) {
 	return "<a class='info inactive'><i class='".$icon."'></i><span>".$tip."</span></a>";
 }
 
+/* Say what keeps a partition or ZFS volume busy, or nothing if it is not busy. */
+function busy_reason($device) {
+	if ($device['mounting']) {
+		$reason	= _('not available while mounting');
+	} else if ($device['unmounting']) {
+		$reason	= _('not available while unmounting');
+	} else if ($device['running']) {
+		$reason	= _('not available while a device script or user script is running');
+	} else {
+		$reason	= "";
+	}
+
+	return $reason;
+}
+
+/* Say why the file system check or scrub of a partition or ZFS volume is not available. */
+function fscheck_reason($device, $fstype, $array_disk = false) {
+	$scrub	= (($fstype == "btrfs") || ($fstype == "zfs"));
+	$busy	= busy_reason($device);
+
+	if ($array_disk) {
+		$reason	= _('not available, the disk is assigned in Unraid (array, pool or boot device)');
+	} else if ($busy) {
+		$reason	= $busy;
+	} else if ($device['formatting'] ?? false) {
+		$reason	= _('not available while formatting');
+	} else if (! $fstype) {
+		$reason	= _('not available, no file system was found (for example it was never formatted)');
+	} else if ($fstype == "apfs") {
+		$reason	= _('not available for APFS');
+	/* Do not ask for a mount or unmount that the mount button does not allow. */
+	} else if ($device['pass_through']) {
+		$reason	= _('not available, the device is passed through');
+	} else if ($device['not_unmounted']) {
+		$reason	= _('not available, the device was not unmounted properly or its mount point is in use');
+	} else if ($device['not_udev']) {
+		$reason	= _('not available, the file system type could not be confirmed');
+	} else if ($device['disable_mount']) {
+		$reason	= _('not available, the mount button is turned off in the settings');
+	} else if ($scrub) {
+		$reason	= _('mount it first, btrfs and ZFS are scrubbed while mounted');
+	} else {
+		$reason	= _('unmount it first, so nothing writes to it during the check');
+	}
+
+	return ($scrub ? _('File System Scrub') : _('File System Check')).": ".$reason;
+}
+
 /* Get the partition information and render for html. */
 function render_partition($disk, $partition, $disk_line = false) {
 	global $paths, $shares_enabled, $version;
@@ -116,34 +164,18 @@ function render_partition($disk, $partition, $disk_line = false) {
 			$file_system_check = (($fstype != "btrfs") && ($fstype != "zfs")) ? _('File System Check') : _('File System Scrub');
 			$fscheck = "<a class='exec info' onclick='openWindowFsck(\"/plugins/".UNASSIGNED_PLUGIN."/include/fsck.php?device=".$partition['device']."&fs=".$partition['fstype']."&luks=".$partition['luks']."&serial=".$partition['serial']."&mountpoint=".htmlspecialchars($partition['mountpoint'])."&check_type=ro&type="._('Done')."\",\"Check filesystem\",600,900);'><i class='fa fa-check partition-hdd'></i><span>".$file_system_check."</span></a>";
 		} else {
-			/* Say why the check is not available, the case a user can change first. */
-			if ($disk['array_disk']) {
-				$tip = _('File System Check').": "._('not available, the disk is assigned in Unraid (array, pool or boot device)');
-			} else if (($is_mounting) || ($is_unmounting)) {
-				$tip = _('File System Check').": "._('not available while the partition is mounting or unmounting');
-			} else if ($partition['running']) {
-				$tip = _('File System Check').": "._('not available while the device script is running');
-			} else if (! $fstype) {
-				$tip = _('File System Check').": "._('not available, the partition has no file system (for example it was never formatted)');
-			} else if ($fstype == "apfs") {
-				$tip = _('File System Check').": "._('not available for APFS');
-			} else if (($fstype == "btrfs") || ($fstype == "zfs")) {
-				$tip = _('File System Scrub').": "._('mount the partition first, btrfs and ZFS are scrubbed while mounted');
-			} else {
-				$tip = _('File System Check').": "._('unmount the partition first, so nothing writes to it during the check');
-			}
-			$fscheck = inactive_icon("fa fa-check partition-hdd", $tip);
+			$fscheck = inactive_icon("fa fa-check partition-hdd", fscheck_reason($partition, $fstype, $disk['array_disk']));
 		}
-		$fscheck .= "<a class='info inactive'>".$partition['part']."<span>"._('Partition')." ".$partition['part']." (".basename($partition['device']).")</span></a>";
+		$fscheck .= "<a class='info inactive'>".$partition['part']."<span>"._('Partition')." ".$partition['part']." (".basename($device).")</span></a>";
 
 		if ($mounted && is_file($cmd)) {
 			if (! $disabled) {
 				$fscheck .= "<a class='exec info' onclick='openWindowFsck(\"/plugins/".UNASSIGNED_PLUGIN."/include/script.php?device=".$device."&type="._('Done')."\",\"Execute Script\",600,900);'><i class='fa fa-flash partition-script'></i><span>"._("Execute Script as udev simulating a device being installed")."</span></a>";
 			} else {
-				$fscheck .= inactive_icon("fa fa-flash partition-script", _("Execute Script").": "._("not available while the partition is mounting or unmounting, or while the script is running"));
+				$fscheck .= inactive_icon("fa fa-flash partition-script", _("Execute Script").": ".(busy_reason($partition) ?: _("not available for this disk")));
 			}
 		} else if ($mounted) {
-			$fscheck 	.= inactive_icon("fa fa-flash partition-script", _("Execute Script").": "._("no device script is set, add one in Device Settings"));
+			$fscheck 	.= inactive_icon("fa fa-flash partition-script", _("Execute Script").": ".($cmd ? _("the script file was not found, check it in Device Settings") : _("no device script is set, add one in Device Settings")));
 		}
 
 		/* Add remove partition icon if destructive mode is enabled. */
@@ -300,7 +332,7 @@ function render_partition($disk, $partition, $disk_line = false) {
 						$file_system_check = (($fstype != "btrfs") && ($fstype != "zfs")) ? _('File System Check') : _('File System Scrub');
 						$fscheck	= "<a class='exec info' onclick='openWindowFsck(\"/plugins/".UNASSIGNED_PLUGIN."/include/fsck.php?device=".$z['device']."&fs=".$fstype."&luks=".$z['device']."&serial=".$z['volume']."&mountpoint=".htmlspecialchars($z['mountpoint'])."&check_type=ro&type="._('Done')."\",\"Check filesystem\",600,900);'><i class='fa fa-check zfs-volume-hdd'></i><span>".$file_system_check."</span></a>";
 					} else {
-						$fscheck	= inactive_icon("fa fa-check zfs-volume-hdd", (! $fstype) ? _('File System Check').": "._('not available, the volume has no file system (for example it was never formatted)') : (($fstype == "btrfs") ? _('File System Scrub').": "._('mount the volume first, btrfs is scrubbed while mounted') : _('File System Check').": "._('unmount the volume first, so nothing writes to it during the check')));
+						$fscheck	= inactive_icon("fa fa-check zfs-volume-hdd", fscheck_reason($z, $fstype));
 					}
 
 					if ($z['mounted']) {
