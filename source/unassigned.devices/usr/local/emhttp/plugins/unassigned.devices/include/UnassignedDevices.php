@@ -584,8 +584,8 @@ function make_mount_button($device) {
 	/* Build the mount button.  The reason shows in a tooltip (tooltipster, bound in UnassignedDevices.page, takes it from the title) and is part of the accessible name. */
 	$tip_attr	= "";
 	if ($tip) {
-		/* The translation already escapes apostrophes, don't escape them twice. */
-		$tip_attr	= " title='".htmlspecialchars($tip, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8", false)."' aria-label='".htmlspecialchars($text.": ".$tip, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8", false)."'";
+		/* The translation already escapes apostrophes as an HTML5 entity, don't escape them twice. */
+		$tip_attr	= " title='".htmlspecialchars($tip, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, "UTF-8", false)."' aria-label='".htmlspecialchars($text.": ".$tip, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, "UTF-8", false)."'";
 	}
 	$button = sprintf($buttonFormat, ($tip ? " tooltip" : ""), $context, $role, ($disable ? "disabled" : ""), $tip_attr, $class, $text);
 

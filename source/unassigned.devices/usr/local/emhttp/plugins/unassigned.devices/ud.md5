@@ -35,7 +35,7 @@ eb398ec6d6ff01a219ace990dc9d4c2e  ./icons/nfs-radio.png
 81a7acf49f55721f5b1b806c8224c8ee  ./icons/scriptlog.png
 9d45a531262d61d17afdaccdb392c6b9  ./icons/smb-radio.png
 80ce8aaf4adfbdda3fb023627be2ecfc  ./icons/smbsettings.png
-ab88e4a42cc06fa2b5b5a3ffa9d02fd6  ./include/UnassignedDevices.php
+f6eabca4a090431e01cd246197e4f5d2  ./include/UnassignedDevices.php
 a5288d69de2c083244ff82835e7c7cc5  ./include/fsck.php
 b4703a30c50d5ebfee2bf4b17d10475a  ./include/lib.php
 c6f82243a5d86242d36f1d62c858113d  ./include/script.php
