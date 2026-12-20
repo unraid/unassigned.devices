@@ -112,7 +112,7 @@ function fscheck_reason($device, $fstype, $disk) {
 
 	/* An unmounted partition is mounted with the mount button of the disk.  Find out if that button can mount it now.  A ZFS volume has its own button. */
 	$no_mount	= ((! $device['mounted']) && ($device['fstype'] != "zvol") &&
-					(($disk['mounted']) || ($disk['mounting']) || ($disk['unmounting']) || ($disk['running']) || ($disk['preclearing']) || ($disk['clearing']) ||
+					(($disk['mounted']) || ($disk['mounting']) || ($disk['unmounting']) || ($disk['preclearing']) || ($disk['clearing']) ||
 					($disk['pool_disk']) || ($disk['not_unmounted']) || ($disk['not_udev']) || (! $disk['ud_device']) || (! $disk['size'])));
 
 	if ($disk['array_disk']) {
