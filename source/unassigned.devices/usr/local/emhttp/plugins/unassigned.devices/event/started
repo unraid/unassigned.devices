@@ -7,4 +7,6 @@ fi
 
 # Run network check and automount of remote shares in the background
 # Don't let it keep the event output open, or the array start waits for it to finish
+# Pass on the last array stop, so the mount can tell if the array is stopped while it waits
+export UD_ARRAY_STOP="$(cat /tmp/unassigned.devices/array_stop 2>/dev/null)"
 ${DOCROOT}/plugins/unassigned.devices/scripts/rc.started </dev/null &>/dev/null & disown

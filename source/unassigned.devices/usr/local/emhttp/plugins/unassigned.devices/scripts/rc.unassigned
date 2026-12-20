@@ -212,6 +212,11 @@ function unassigned_mount() {
 
 	/* Mount Remote mounts. */
 	if (strpos($DEVNAME, "//") === 0 || strpos($DEVNAME, ":/") || $DEVNAME == "auto" || $DEVNAME == "autoshares") {
+		/* The last array stop when this auto mount was started.  It changes if the array is stopped while waiting to mount. */
+		$array_stop_file	= "/tmp/unassigned.devices/array_stop";
+		$array_stop			= getenv("UD_ARRAY_STOP");
+		$array_stop			= ($array_stop === false) ? trim(@file_get_contents($array_stop_file) ?: "") : $array_stop;
+
 		/* Get the remote share mount wait delay from the UD settings. */
 		$remote_share_wait	= (int) get_config("Config", "remote_share_wait");
 		$remote_share_wait	= ($remote_share_wait > 5) ? $remote_share_wait : 5;
@@ -255,6 +260,12 @@ function unassigned_mount() {
 							unassigned_log("Remote Share '".$info['device']."' is not set to auto mount.");
 						}
 						continue;
+					}
+
+					/* Don't auto mount any more remote shares if the array was stopped while waiting. */
+					if ( (($DEVNAME == "auto") || ($DEVNAME == "autoshares")) && (trim(@file_get_contents($array_stop_file) ?: "") !== $array_stop) ) {
+						unassigned_log("The array was stopped.  Remote Shares will not be auto mounted.");
+						break 2;
 					}
 
 					/* Create the mounting status file. */
