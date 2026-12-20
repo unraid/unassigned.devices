@@ -1378,6 +1378,15 @@ function part_fs_type($dev) {
 
 	/* Set $rc to the file system type or "luks" if not found. */
 	$luks		= (strpos($dev, "/dev/mapper/") !== false);
+
+	/* lsblk may not know the file system of a luks device that was just opened.  Read it from the device instead. */
+	if ((! $file_type) && ($luks) && (file_exists($dev))) {
+		$file_type	= trim(timed_exec(5, "/sbin/blkid -p -s TYPE -o value ".escapeshellarg($dev)." 2>/dev/null", true));
+		if ($file_type) {
+			$lsblk_file_types[$dev]	= $file_type;
+		}
+	}
+
 	$rc			= ($file_type === "zfs_member") ? "zfs" : ($file_type ? $file_type : ($luks ? "luks" : ""));
 
 	return $rc;
@@ -2007,6 +2016,9 @@ function do_mount_local($info) {
 
 				/* Now that the luks device is opened, we can get the file system. */
 				$file_system	= part_fs_type($mapper);
+
+				/* "luks" means the file system was not found.  It is not a mount type, so let mount detect the file system. */
+				$file_system	= ($file_system == "luks") ? "" : $file_system;
 
 				if ($file_system != "zfs") {
 					$params	= get_mount_params($file_system, $device, $ro);
