@@ -6,4 +6,5 @@ if [ -z ${DOCROOT} ];then
 fi
 
 # Run network check and automount of remote shares in the background
-${DOCROOT}/plugins/unassigned.devices/scripts/rc.started & disown
+# Don't let it keep the event output open, or the array start waits for it to finish
+${DOCROOT}/plugins/unassigned.devices/scripts/rc.started </dev/null &>/dev/null & disown
