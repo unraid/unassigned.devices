@@ -1794,7 +1794,8 @@ function get_mount_params($fs, $dev, $ro = false, $compression = "") {
 	if (($fs != "cifs") && ($fs != "nfs") && ($fs != "root")) {
 		$discard 		= ((get_config("Config", "discard") == "yes") && (is_disk_ssd($dev))) ? ",discard" : "";
 	}
-	$compress_option	= (($fs == "btrfs") && ($compression)) ? ",compress=".$compression : "";
+	/* The saved compression type can be from another file system if the disk was reformatted, so it is only used as on or off. */
+	$compress_option	= (($fs == "btrfs") && ($compression)) ? ",compress=zlib" : "";
 
 	$rw					= $ro ? "ro" : "rw";
 	switch ($fs) {
@@ -1928,6 +1929,16 @@ function do_mount($info) {
 	return $rc;
 }
 
+/* Turn on compression for a zfs pool.  The pool is still mounted if this fails. */
+function zfs_set_compression($pool_name) {
+	$output	= [];
+	$rc		= 0;
+	exec("/usr/sbin/zfs set compression=lz4 ".escapeshellarg($pool_name)." 2>&1", $output, $rc);
+	if ($rc) {
+		unassigned_log("Warning: Cannot set compression on pool '".$pool_name."': ".implode(" ", $output));
+	}
+}
+
 /* Mount a disk device. */
 function do_mount_local($info) {
 	global $paths;
@@ -1974,7 +1985,7 @@ function do_mount_local($info) {
 						if (!$o) {
 							exec("/usr/sbin/zfs set mountpoint=" . escapeshellarg($dir) . " " . escapeshellarg($pool_name) . " 2>/dev/null");
 							if ($compression) {
-								exec("/usr/sbin/zfs set compression=" . $compression . " " . escapeshellarg($pool_name) . " 2>/dev/null");
+								zfs_set_compression($pool_name);
 							}
 
 							$params = get_mount_params($fs, $dev, $ro);
@@ -2009,7 +2020,7 @@ function do_mount_local($info) {
 				$file_system	= part_fs_type($mapper);
 
 				if ($file_system != "zfs") {
-					$params	= get_mount_params($file_system, $device, $ro);
+					$params	= get_mount_params($file_system, $device, $ro, $compression);
 					if ($file_system) {
 						$cmd = "/sbin/mount -t ".escapeshellarg($file_system)." -o $params ".escapeshellarg($dev)." ".escapeshellarg($dir);
 					} else {
@@ -2024,7 +2035,9 @@ function do_mount_local($info) {
 						$o = trim(shell_exec("/usr/sbin/zpool import -N ".escapeshellarg($pool_name)." 2>&1") ?? "");
 						if (!$o) {
 							exec("/usr/sbin/zfs set mountpoint=".escapeshellarg($dir)." ".escapeshellarg($pool_name)." 2>/dev/null");
-							exec("/usr/sbin/zfs set mountpoint=".escapeshellarg($dir)." ".escapeshellarg($pool_name)." 2>/dev/null");
+							if ($compression) {
+								zfs_set_compression($pool_name);
+							}
 						} else {
 							/* Log the warning with the message */
 							$o	= str_replace("\t", '', $o);
