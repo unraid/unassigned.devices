@@ -7,7 +7,7 @@ d7337dc052162415b0c1eef226239449  ./ScriptLog.page
 5ecb209ffbb224bd7747c84b02e91c19  ./UnassignedDevicesCommon.page
 a780d7bdabfa118563c080e51258b3f2  ./UnassignedDevicesNFS.page
 4d36b9b08f11d864ca7c43a9e076ff0f  ./UnassignedDevicesPassword.page
-cf0bf41a6acaea5dabdb1d4f8eefd9ce  ./UnassignedDevicesRemoteTest.page
+d4164e64fda6e6af9493f7644257af20  ./UnassignedDevicesRemoteTest.page
 edbf31f85102697717524c515ed5b909  ./UnassignedDevicesSMB.page
 7578d3683c3e2b3aee5989a78f81a956  ./UnassignedDevicesSettings.page
 fa82d83647c87623e7fbed0c09478549  ./UnassignedDevicesUUID.page
@@ -35,13 +35,13 @@ eb398ec6d6ff01a219ace990dc9d4c2e  ./icons/nfs-radio.png
 81a7acf49f55721f5b1b806c8224c8ee  ./icons/scriptlog.png
 9d45a531262d61d17afdaccdb392c6b9  ./icons/smb-radio.png
 80ce8aaf4adfbdda3fb023627be2ecfc  ./icons/smbsettings.png
-385c318ea6301836de2cee72f794dd2e  ./include/UnassignedDevices.php
+13321e52fde3f8327f5f1662bc8f54e0  ./include/UnassignedDevices.php
 a5288d69de2c083244ff82835e7c7cc5  ./include/fsck.php
 b4703a30c50d5ebfee2bf4b17d10475a  ./include/lib.php
 c6f82243a5d86242d36f1d62c858113d  ./include/script.php
 3b5dd3a33b007ae04edc8780afc27da0  ./include/server_test.php
 81223b2a03796d64c3172c043de8ecd9  ./scripts/copy_config.sh
-9090f0bbf3bb5d83d5b406dd4cc86ceb  ./scripts/get_ud_stats
+1c51c8cf27a4b647187c82ad751da29c  ./scripts/get_ud_stats
 5142388e3cae10598dbadf78b328d75a  ./scripts/hosts_port_ping.sh
 945ca9a8477398d23d43f52133c27bf9  ./scripts/luks_uuid.sh
 85c9f6d9ce1f789729aa32b70c249fc6  ./scripts/mkmbr.sh
