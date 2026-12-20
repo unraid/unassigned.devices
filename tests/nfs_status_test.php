@@ -76,7 +76,6 @@ $path = $repo.'/source/unassigned.devices/usr/local/emhttp/plugins/unassigned.de
 $source = file_get_contents($path);
 loadFunction($source, 'is_server_online');
 loadFunction($source, 'getSupportedNFSVersions');
-loadFunction($source, 'showNFSExports');
 $tc = '/unused-test-state';
 $local_tld = 'LOCAL';
 $checks = 0;
@@ -95,6 +94,7 @@ check($reachable && str_contains($text, 'port 2049 is open'), 'Diagnostic must s
 check($shell_calls === [], 'NFS diagnostics must not require a mountd response');
 
 // The export list is shown when there is one, and never reported as a fault when there is not.
+loadFunction($source, 'showNFSExports');
 $rpc_output = "Export list for nas:\n/data 192.0.2.0/24";
 [, $text] = capture(fn() => showNFSExports('192.0.2.10'));
 check(str_contains($text, '/data 192.0.2.0/24'), 'Remote test must show the exports');
