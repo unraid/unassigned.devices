@@ -1,4 +1,5 @@
-e8e641aaca456ccb5871ccc163a99294  ./DeviceSettings.page
+9f8a527b7254dbc8d71bc9d984a03021  ./DeviceSettings.page
+e8e641aaca456ccb5871ccc163a99294  ./EditDeviceSettings.page
 6c9f26bf35359eb5a2b44715840a6fbb  ./LICENSE.md
 456acd5f24b7ea60a08f051aed536491  ./README.md
 d7337dc052162415b0c1eef226239449  ./ScriptLog.page
@@ -34,7 +35,7 @@ eb398ec6d6ff01a219ace990dc9d4c2e  ./icons/nfs-radio.png
 81a7acf49f55721f5b1b806c8224c8ee  ./icons/scriptlog.png
 9d45a531262d61d17afdaccdb392c6b9  ./icons/smb-radio.png
 80ce8aaf4adfbdda3fb023627be2ecfc  ./icons/smbsettings.png
-3508bc186813bcfb56a934ea6df7567d  ./include/UnassignedDevices.php
+385c318ea6301836de2cee72f794dd2e  ./include/UnassignedDevices.php
 57be160863442d2cdd706149f32febaf  ./include/fsck.php
 a54eacba315ea8fcdbb94b902e403562  ./include/lib.php
 c6f82243a5d86242d36f1d62c858113d  ./include/script.php
