@@ -6,7 +6,7 @@ if [ -z ${DOCROOT} ];then
 fi
 
 # Stop waiting for the network so remote shares are not mounted after the array stops
-pkill -f "unassigned.devices/scripts/rc.started$"
+pkill -f "^/bin/bash .*/unassigned\.devices/scripts/rc\.started$"
 
 # Set status that the array is shutting down
 touch /tmp/unassigned.devices/shut_down
