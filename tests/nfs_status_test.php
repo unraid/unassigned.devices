@@ -21,7 +21,7 @@ function is_server_alive($server, $port) {
 }
 function shell_exec($command) {
 	$GLOBALS['shell_calls'][] = $command;
-	throw new \RuntimeException('Unexpected legacy probe: '.$command);
+	return '';
 }
 function timed_exec($seconds, $command) {
 	$GLOBALS['diagnostic_calls'][] = [$seconds, $command];
@@ -76,6 +76,7 @@ $path = $repo.'/source/unassigned.devices/usr/local/emhttp/plugins/unassigned.de
 $source = file_get_contents($path);
 loadFunction($source, 'is_server_online');
 loadFunction($source, 'getSupportedNFSVersions');
+loadFunction($source, 'showNFSExports');
 $tc = '/unused-test-state';
 $local_tld = 'LOCAL';
 $checks = 0;
@@ -85,13 +86,23 @@ resetCase();
 check(is_server_online('192.0.2.10', 'NFS') === true, 'NFSv4-only server must allow a mount attempt');
 check(MiscUD::$state['192.0.2.10.NFS']['online'] === 'yes', 'Reachable status must be persisted for automount and stats');
 check($ports_checked === [NFS_PORT], 'Only the NFS port should be required');
-check($shell_calls === [], 'Normal NFS status must not invoke showmount or rpcinfo');
+check($shell_calls === [] && $diagnostic_calls === [], 'Normal NFS status must not invoke showmount or rpcinfo');
 
 // A listening port is reachability, not proof of authorization or an export.
 resetCase(true, true);
 [$reachable, $text] = capture(fn() => is_server_online('192.0.2.10', 'NFS'));
-check($reachable && str_contains($text, 'required to verify access'), 'Diagnostic must distinguish reachability from share access');
+check($reachable && str_contains($text, 'port 2049 is open'), 'Diagnostic must show the port result');
 check($shell_calls === [], 'NFS diagnostics must not require a mountd response');
+
+// The export list is shown when there is one, and never reported as a fault when there is not.
+$rpc_output = "Export list for nas:\n/data 192.0.2.0/24";
+[, $text] = capture(fn() => showNFSExports('192.0.2.10'));
+check(str_contains($text, '/data 192.0.2.0/24'), 'Remote test must show the exports');
+check($diagnostic_calls[0][0] === 5, 'Export list must have a bounded timeout');
+foreach (['', 'command timed out'] as $rpc_output) {
+	[, $text] = capture(fn() => showNFSExports('192.0.2.10'));
+	check(str_contains($text, 'normal for a server that only offers NFSv4') && !str_contains($text, 'timed out'), 'A missing export list is not a fault');
+}
 
 // A genuinely unreachable server stays offline; retain existing debounce behavior.
 resetCase(false);

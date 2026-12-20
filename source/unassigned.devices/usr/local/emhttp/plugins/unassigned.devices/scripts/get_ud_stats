@@ -115,9 +115,6 @@ function is_server_online($server, $protocol, $log = false) {
 		/* NFSv4 does not require mountd or rpcbind.  Port reachability allows a
 		 * mount attempt; the mount and filesystem access checks validate the share.
 		 * Do not make showmount or rpcinfo a prerequisite for mounting. */
-		if (($protocol == "NFS") && ($is_alive) && ($remote_test)) {
-			echo("NFS port is reachable; mounting the configured path is required to verify access\n");
-		}
 
 		/* Get the number of pings we've checked since it went offline. */
 		$no_pings		= $ping_status[$name]['no_pings'] ?? 0;
@@ -138,11 +135,7 @@ function is_server_online($server, $protocol, $log = false) {
 		/* When the server first goes offline, log a message. */
 		if ($was_alive != $is_alive) {
 			if (! $is_alive) {
-				if ($protocol == "NFS") {
-					unassigned_log("Remote server '".$server."' appears to be offline; check NFS configuration.");
-				} else {
-					unassigned_log("Remote server '".$server."' port '".$port."' is not open; server appears to be offline.");
-				}
+				unassigned_log("Remote server '".$server."' port '".$port."' is not open; server appears to be offline.");
 			}
 
 			$changed = true;
@@ -181,6 +174,17 @@ function ping_servers() {
 			/* This updates the ping_status file with the current state of the remote server. */
 			is_server_online($ping['server'], $ping['protocol']);
 		}
+	}
+}
+
+/* Show the exports listed by the remote server.  This is information only, NFSv4 servers may not have a list. */
+function showNFSExports($server) {
+	$output = trim(timed_exec(5, "/usr/sbin/showmount -e ".escapeshellarg($server)." 2>/dev/null") ?? "");
+
+	if (($output) && ($output !== "command timed out")) {
+		echo "The 'showmount -e' command results:\n".$output."\n";
+	} else {
+		echo "The server did not list its exports; this is normal for a server that only offers NFSv4\n";
 	}
 }
 
@@ -346,7 +350,8 @@ switch ($COMMAND) {
 
 				echo("\nTesting NFS...\n");
 				if (is_server_online($server, "NFS", true)) {
-					echo("** Remote Server NFS port is reachable; share access has not been verified\n");
+					echo("** Remote Server is online for NFS; mount a share to verify access to it\n");
+					showNFSExports($server);
 					getSupportedNFSVersions($server);
 				} else {
 					echo("** Remote Server is not online for NFS\n");

@@ -1618,7 +1618,7 @@ switch ($_POST['action']) {
 
 		/* List the shares. */
 		/* Legacy export discovery is optional.  NFSv4 users can enter a path manually. */
-		$result		= timed_exec(5, "/usr/sbin/showmount --no-headers -e ".escapeshellarg($ip)." 2>/dev/null | rev | cut -d' ' -f2- | rev | sort");
+		$result		= timed_exec(10, "/usr/sbin/showmount --no-headers -e ".escapeshellarg($ip)." 2>/dev/null | rev | cut -d' ' -f2- | rev | sort");
 		echo ($result && $result !== "command timed out") ? $result : " ";
 		break;
 

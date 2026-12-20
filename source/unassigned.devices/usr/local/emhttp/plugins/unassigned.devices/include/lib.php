@@ -408,9 +408,10 @@ class MiscUD
 
 	/* Check if the mount point is accessible */
 	public static function isMountAccessible($mount_point) {
-		$rc	= timed_exec(1, '/bin/mountpoint -q ' . escapeshellarg($mount_point), true);
+		exec('/usr/bin/timeout 1 /bin/mountpoint -q '.escapeshellarg($mount_point).' 2>/dev/null', $output, $rc);
 
-		return $rc != "command timed out";
+		/* Timeout returns 124 when the mount point did not answer in time. */
+		return $rc != 124;
 	}
 }
 
