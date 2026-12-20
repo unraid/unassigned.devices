@@ -110,6 +110,11 @@ function fscheck_reason($device, $fstype, $disk) {
 	$scrub	= (($fstype == "btrfs") || ($fstype == "zfs"));
 	$busy	= busy_reason($device);
 
+	/* An unmounted partition is mounted with the mount button of the disk.  Find out if that button can mount it now.  A ZFS volume has its own button. */
+	$no_mount	= ((! $device['mounted']) && ($device['fstype'] != "zvol") &&
+					(($disk['mounted']) || ($disk['mounting']) || ($disk['unmounting']) || ($disk['running']) || ($disk['preclearing']) || ($disk['clearing']) ||
+					($disk['pool_disk']) || ($disk['not_unmounted']) || ($disk['not_udev']) || (! $disk['ud_device']) || (! $disk['size'])));
+
 	if ($disk['array_disk']) {
 		$reason	= _('not available, the disk is assigned in Unraid (array, pool or boot device)');
 	} else if ($busy) {
@@ -129,8 +134,7 @@ function fscheck_reason($device, $fstype, $disk) {
 		$reason	= _('not available, the file system type could not be confirmed');
 	} else if ($device['disable_mount']) {
 		$reason	= _('not available, the mount button is turned off in the settings');
-	/* An unmounted partition is mounted with the mount button of the disk.  A ZFS volume has its own button. */
-	} else if ((! $device['mounted']) && ($device['fstype'] != "zvol") && (($disk['not_unmounted']) || ($disk['not_udev']) || (! $disk['ud_device']))) {
+	} else if ($no_mount) {
 		$reason	= _('not available, the disk cannot be mounted right now');
 	} else if ($scrub) {
 		$reason	= _('mount it first, btrfs and ZFS are scrubbed while mounted');
