@@ -74,7 +74,7 @@ if ( isset($_GET['device']) && isset($_GET['fs']) ) {
 	}
 
 	/* If there was no error from the luks open command or the disk is not encrypted, go ahead with the file check. */
-	$file_system = $rc ? part_fs_type($device, false) : "";
+	$file_system = $rc ? part_fs_type($device, true) : "";
 
 	/* If this is a zfs device, and part_fs_type did not find the file system, use fs. */
 	if (! $file_system) {
