@@ -4311,17 +4311,18 @@ function check_for_duplicate_share($dev, $mountpoint, $mounting = false) {
 	return $rc;
 }
 
-/* Rename the zfs pool on a device that is not mounted.  Only use the pool on this device, another pool can have the same name. */
+/* Rename the zfs pool on a device that is not mounted.  Use the pool id, because another pool can have the same name. */
 function rename_zfs_pool($dev, $new_name) {
 	$pool_name	= MiscUD::zfs_pool_name($dev);
-	if (! $pool_name) {
+	$pool_id	= $pool_name ? trim(shell_exec("/usr/sbin/zpool import -d ".escapeshellarg($dev)." 2>/dev/null | /usr/bin/awk '$1 == \"id:\" {print $2; exit}'") ?? "") : "";
+	if (! $pool_id) {
 		unassigned_log("Warning: Cannot determine Pool Name of '".$dev."'");
 		return;
 	}
 
 	$output	= [];
 	$rc		= 0;
-	exec("/usr/sbin/zpool import -d ".escapeshellarg($dev)." -N ".escapeshellarg($pool_name)." ".escapeshellarg($new_name)." 2>&1", $output, $rc);
+	exec("/usr/sbin/zpool import -N ".escapeshellarg($pool_id)." ".escapeshellarg($new_name)." 2>&1", $output, $rc);
 
 	/* If the import failed, a pool with the new name is not the one on this device. */
 	if ($rc) {
@@ -4341,6 +4342,14 @@ function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 
 	if ($mountpoint) {
 		$rc = check_for_duplicate_share($dev, $mountpoint);
+
+		/* Don't use the name of another encrypted device that is already open. */
+		$mapper_dev	= "/dev/mapper/".safe_name(basename($mountpoint));
+		if (($rc) && ($fstype == "crypto_LUKS") && (file_exists($mapper_dev))) {
+			unassigned_log("Error: Cannot change the mount point of device '".$dev."', '".$mapper_dev."' is already in use.");
+			$rc = false;
+		}
+
 		if ($rc) {
 			$old_mountpoint	= basename(get_config($serial, "mountpoint.{$partition}"));
 			$mountpoint		= $paths['usb_mountpoint']."/".$mountpoint;
@@ -4381,14 +4390,6 @@ function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 
 					/* Set the partition label. */
 					$mapper	= safe_name(basename($mountpoint));
-
-					/* Don't change or close another device that is already open with this name. */
-					if (file_exists("/dev/mapper/".$mapper)) {
-						unassigned_log("Warning: Cannot change the disk label on device '".basename($dev)."', '/dev/mapper/".$mapper."' is already in use.");
-						$rc = false;
-						break;
-					}
-
 					$cmd	= "luksOpen ".escapeshellarg($dev)." ".escapeshellarg($mapper);
 					$pass	= decrypt_data(get_config($serial, "pass"));
 					if (! $pass) {
