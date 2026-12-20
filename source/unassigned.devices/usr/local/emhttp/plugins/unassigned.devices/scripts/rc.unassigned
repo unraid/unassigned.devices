@@ -247,6 +247,12 @@ function unassigned_mount() {
 			foreach (get_samba_mounts() as $info) {
 				$device = $info['device'];
 				if ( ($DEVNAME == $device) || ($DEVNAME == "auto") || ($DEVNAME == "autoshares") ) {
+					/* If an auto mount share is still being mounted or unmounted, the result isn't known yet.  Check it again on the next try. */
+					if ( (($DEVNAME == "auto") || ($DEVNAME == "autoshares")) && ($info['automount']) && (($info['mounting']) || ($info['unmounting'])) ) {
+						$result	= "failure";
+						continue;
+					}
+
 					/* If we are auto mounting remote shares and the device is already mounted, skip to the next one. */
 					if ( (($DEVNAME == "auto") || ($DEVNAME == "autoshares")) && ($info['mounted']) ) {
 						continue;
@@ -254,10 +260,6 @@ function unassigned_mount() {
 
 					/* If remote share is already mounting or unmounting, skip to the next one. */
 					if (($info['mounting']) || ($info['unmounting'])) {
-						/* Another mount of this share may still fail, so check it again on the next try. */
-						if (($info['mounting']) && (($DEVNAME == "auto") || ($DEVNAME == "autoshares"))) {
-							$result	= "failure";
-						}
 						continue;
 					}
 
