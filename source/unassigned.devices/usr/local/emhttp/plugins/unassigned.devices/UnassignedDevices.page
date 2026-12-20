@@ -191,6 +191,10 @@ $isUser0	= is_dir("/mnt/user0/");
 	async function diskOperation(el, op, device) {
 		const mountButton = $(`button[device='${device}']`);
 
+		/* The reason for the old state of the button is no longer true. */
+		mountButton.filter(".tooltipstered").tooltipster("destroy");
+		mountButton.removeAttr("title aria-label");
+
 		/* Clear the page refresh timer. */
 		window.clearInterval(refreshTimer);
 
@@ -298,6 +302,32 @@ $isUser0	= is_dir("/mnt/user0/");
 		return new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms));
 	}
 
+	/* The last position of the mouse, and the mount button that was kept through a refresh with its tooltip open. */
+	let mouseX = -1;
+	let mouseY = -1;
+	let keptTip = null;
+
+	/* Close the tooltip of the kept button when the mouse is on another element. */
+	function closeKeptTip(element) {
+		if (keptTip && ! keptTip.contains(element)) {
+			const button = $(keptTip);
+			keptTip = null;
+			if (button.hasClass("tooltipstered")) {
+				button.tooltipster("close");
+			}
+		}
+	}
+
+	/* A button that is taken out and put back gets no 'mouseleave' if the mouse leaves before the browser sees it again. */
+	document.addEventListener("mousemove", function (event) {
+		mouseX = event.clientX;
+		mouseY = event.clientY;
+		closeKeptTip(event.target);
+	}, true);
+	document.documentElement.addEventListener("mouseleave", function () {
+		closeKeptTip(null);
+	});
+
 	/*
 		Helper function to update the UD page content.
 		@param data: The data object containing disks, remotes, and historical content.
@@ -310,8 +340,12 @@ $isUser0	= is_dir("/mnt/user0/");
 		/* The refresh replaces the mount buttons: take out the one whose tooltip is open (detach keeps its tooltip) and remove the other tooltips. */
 		const tips = $("#disk-table-body button.tooltipstered");
 		const tipOpen = tips.filter(function () {
-			return $(this).tooltipster("status").open;
-		}).first().detach();
+			const status = $(this).tooltipster("status");
+			return status.open && (status.state !== "disappearing");
+		}).first();
+		const mouseOnTip = tipOpen.length && tipOpen.get(0).contains(document.elementFromPoint(mouseX, mouseY));
+		tipOpen.detach();
+		keptTip = null;
 		tips.not(tipOpen).tooltipster("destroy");
 
 		$('#disk-table-body').html(data.disks);
@@ -337,6 +371,12 @@ $isUser0	= is_dir("/mnt/user0/");
 			if (same.length) {
 				same.replaceWith(tipOpen);
 				tipOpen.tooltipster("reposition");
+				keptTip = tipOpen.get(0);
+
+				/* Close the tooltip if the button moved away from under the mouse. */
+				if (mouseOnTip) {
+					closeKeptTip(document.elementFromPoint(mouseX, mouseY));
+				}
 			} else {
 				tipOpen.tooltipster("destroy");
 			}
@@ -996,8 +1036,8 @@ $isUser0	= is_dir("/mnt/user0/");
 		}
 	});
 
-	/* Tooltip options for the mount buttons: the same as the other UD tooltips. */
-	const mountTipOptions = { delay: 100, trigger: 'custom', triggerOpen: { mouseenter: true }, triggerClose: { click: false, scroll: true, mouseleave: true } };
+	/* Tooltip options for the mount buttons: the same as the other UD tooltips, and also for touch. */
+	const mountTipOptions = { delay: 100, trigger: 'custom', triggerOpen: { mouseenter: true, touchstart: true }, triggerClose: { click: false, scroll: true, mouseleave: true, tap: true } };
 
 	/* Bind Arrive events for dynamically added 'tr' elements in the '#usb_devices_list' table. */
 	$("#usb_devices_list").arrive("tr", { onceOnly: false }, function () {

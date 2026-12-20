@@ -461,8 +461,14 @@ function make_mount_button($device) {
 
 		case (($device['size'] == 0) && (! $zvol_device)):
 			$disable	= true;
-			$text		= _('Mount');
-			$tip		= _('The device reports a size of 0');
+			/* The size of a ZFS volume is only known while it is mounted. */
+			if (($context == "partition") && ($device['fstype'] == "zvol")) {
+				$text	= _('No FS');
+				$tip	= _('No file system was found that Unassigned Devices can mount');
+			} else {
+				$text	= _('Mount');
+				$tip	= _('The device reports a size of 0');
+			}
 			break;
 
 		case ($device['array_disk']):
@@ -470,7 +476,7 @@ function make_mount_button($device) {
 			$class		= $ban_class;
 			$disable	= true;
 			$text		= _('Array');
-			$tip		= _('The disk is assigned in Unraid (array, pool or boot device)');
+			$tip		= $device['array_disk'] ? _('The disk belongs to Unraid (array, pool or boot device)') : _('Unraid has not listed this disk as an unassigned device yet');
 			break;
 
 		case ($not_udev):
@@ -484,7 +490,7 @@ function make_mount_button($device) {
 			$class		= $ban_class;
 			$disable	= true;
 			$text		= _('Reboot');
-			$tip		= _('The mount point is mounted, but not by this device (for example the disk was removed before it was unmounted): reboot to clear it');
+			$tip		= _('The mount point is in use, but not by this device. If another device uses the same mount point, unmount that device. If this disk was removed before it was unmounted, reboot to clear it');
 			break;
 
 		case ($preclearing):
@@ -536,7 +542,7 @@ function make_mount_button($device) {
 				$role		= 'mount';
 				$disable	= true;
 				$text		= _('Running');
-				$tip		= _('The device script is running');
+				$tip		= _('A device script or user script is running');
 			} else {
 				$class		= $disable_mount ? $ban_class : "";
 				$role		= 'umount';
@@ -553,7 +559,7 @@ function make_mount_button($device) {
 			if ($disable_mount) {
 				$tip		= $disable_mount_tip;
 			} else if ($disable) {
-				/* No partition (or volume) has a file system that UD can mount. */
+				/* No partition has a file system that UD can mount. */
 				$text	= _('No FS');
 				$tip		= _('No file system was found that Unassigned Devices can mount');
 				if ($context == "disk") {
@@ -578,7 +584,8 @@ function make_mount_button($device) {
 	/* Build the mount button.  The reason shows in a tooltip (tooltipster, bound in UnassignedDevices.page, takes it from the title) and is part of the accessible name. */
 	$tip_attr	= "";
 	if ($tip) {
-		$tip_attr	= " title='".htmlspecialchars($tip, ENT_QUOTES | ENT_SUBSTITUTE)."' aria-label='".htmlspecialchars($text.": ".$tip, ENT_QUOTES | ENT_SUBSTITUTE)."'";
+		/* The translation already escapes apostrophes, don't escape them twice. */
+		$tip_attr	= " title='".htmlspecialchars($tip, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8", false)."' aria-label='".htmlspecialchars($text.": ".$tip, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8", false)."'";
 	}
 	$button = sprintf($buttonFormat, ($tip ? " tooltip" : ""), $context, $role, ($disable ? "disabled" : ""), $tip_attr, $class, $text);
 
