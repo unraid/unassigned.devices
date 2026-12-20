@@ -4395,27 +4395,31 @@ function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 						unassigned_log("Change disk label luksOpen error: ".$o);
 						$rc = false;
 					} else {
-						switch (part_fs_type("/dev/mapper/".$mapper, true)) {
+						$mapper_dev	= "/dev/mapper/".$mapper;
+						switch (part_fs_type($mapper_dev, true)) {
 							case "btrfs":
 								/* btrfs label change. */
-								timed_exec(20, "/sbin/btrfs filesystem label ".escapeshellarg($mapper)." ".escapeshellarg($mountpoint)." 2>/dev/null");
+								timed_exec(20, "/sbin/btrfs filesystem label ".escapeshellarg($mapper_dev)." ".escapeshellarg($mountpoint)." 2>/dev/null");
 								break;
 
 							case "xfs":
 								/* xfs label change. */
-								timed_exec(20, "/usr/sbin/xfs_admin -L ".escapeshellarg($mountpoint)." ".escapeshellarg($mapper)." 2>/dev/null");
+								timed_exec(20, "/usr/sbin/xfs_admin -L ".escapeshellarg($mountpoint)." ".escapeshellarg($mapper_dev)." 2>/dev/null");
 								break;
 
 							case "zfs":
 								/* Change the pool name. */
-								$pool_name	= MiscUD::zfs_pool_name($dev);
+								/* The pool is on the opened device.  Don't go on without a pool name. */
+								$pool_name	= MiscUD::zfs_pool_name($mapper_dev);
+								if (! $pool_name) {
+									unassigned_log("Warning: Cannot determine Pool Name of '".$mapper_dev."'");
+									break;
+								}
+
 								shell_exec("/usr/sbin/zpool export ".escapeshellarg($pool_name));
 								sleep(1);
 
 								shell_exec("/usr/sbin/zpool import -N ".escapeshellarg($pool_name)." ".escapeshellarg($mountpoint));
-								sleep(1);
-
-								shell_exec("/usr/sbin/cryptsetup luksUUID --uuid=".escapeshellarg($mountpoint)." ".$mapper);
 								sleep(1);
 
 								shell_exec("/usr/sbin/zpool export ".escapeshellarg($mountpoint));
