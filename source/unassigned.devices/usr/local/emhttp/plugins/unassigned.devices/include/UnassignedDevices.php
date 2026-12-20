@@ -85,6 +85,66 @@ function render_used_and_free_disk($disk, $mounted) {
 	return $out;
 }
 
+/* An icon that cannot be used right now, with a tooltip that says why. */
+function inactive_icon($icon, $tip) {
+	return "<a class='info inactive'><i class='".$icon."'></i><span>".$tip."</span></a>";
+}
+
+/* Say what keeps a partition or ZFS volume busy, or nothing if it is not busy. */
+function busy_reason($device) {
+	if ($device['mounting']) {
+		$reason	= _('not available while mounting');
+	} else if ($device['unmounting']) {
+		$reason	= _('not available while unmounting');
+	} else if ($device['running']) {
+		$reason	= _('not available while a device script or user script is running');
+	} else {
+		$reason	= "";
+	}
+
+	return $reason;
+}
+
+/* Say why the file system check or scrub of a partition or ZFS volume is not available. */
+function fscheck_reason($device, $fstype, $disk) {
+	$scrub	= (($fstype == "btrfs") || ($fstype == "zfs"));
+	$busy	= busy_reason($device);
+
+	/* An unmounted partition is mounted with the mount button of the disk.  Find out if that button can mount it now.  A ZFS volume has its own button. */
+	$no_mount	= ((! $device['mounted']) && ($device['fstype'] != "zvol") &&
+					(($disk['mounted']) || ($disk['mounting']) || ($disk['unmounting']) || ($disk['preclearing']) || ($disk['clearing']) ||
+					($disk['pool_disk']) || ($disk['not_unmounted']) || ($disk['not_udev']) || (! $disk['ud_device']) || (! $disk['size'])));
+
+	if ($disk['array_disk']) {
+		$reason	= _('not available, the disk is assigned in Unraid (array, pool or boot device)');
+	} else if ($busy) {
+		$reason	= $busy;
+	} else if ($disk['formatting']) {
+		$reason	= _('not available while formatting');
+	} else if (! $fstype) {
+		$reason	= _('not available, no file system was found (for example it was never formatted)');
+	} else if ($fstype == "apfs") {
+		$reason	= _('not available for APFS');
+	/* Do not ask for a mount or unmount that the mount button does not allow. */
+	} else if ($device['pass_through']) {
+		$reason	= _('not available, the device is passed through');
+	} else if ($device['not_unmounted']) {
+		$reason	= _('not available, the device was not unmounted properly or its mount point is in use');
+	} else if ($device['not_udev']) {
+		$reason	= _('not available, the file system type could not be confirmed');
+	} else if ($device['disable_mount']) {
+		$reason	= _('not available, the mount button is turned off in the settings');
+	} else if ($no_mount) {
+		$reason	= _('not available, the disk cannot be mounted right now');
+	} else if ($scrub) {
+		$reason	= _('mount it first, btrfs and ZFS are scrubbed while mounted');
+	} else {
+		$reason	= _('unmount it first, so nothing writes to it during the check');
+	}
+
+	return ($scrub ? _('File System Scrub') : _('File System Check')).": ".$reason;
+}
+
 /* Get the partition information and render for html. */
 function render_partition($disk, $partition, $disk_line = false) {
 	global $paths, $shares_enabled, $version;
@@ -111,18 +171,18 @@ function render_partition($disk, $partition, $disk_line = false) {
 			$file_system_check = (($fstype != "btrfs") && ($fstype != "zfs")) ? _('File System Check') : _('File System Scrub');
 			$fscheck = "<a class='exec info' onclick='openWindowFsck(\"/plugins/".UNASSIGNED_PLUGIN."/include/fsck.php?device=".$partition['device']."&fs=".$partition['fstype']."&luks=".$partition['luks']."&serial=".$partition['serial']."&mountpoint=".htmlspecialchars($partition['mountpoint'])."&check_type=ro&type="._('Done')."\",\"Check filesystem\",600,900);'><i class='fa fa-check partition-hdd'></i><span>".$file_system_check."</span></a>";
 		} else {
-			$fscheck = "<i class='fa fa-check partition-hdd'></i></a>";
+			$fscheck = inactive_icon("fa fa-check partition-hdd", fscheck_reason($partition, $fstype, $disk));
 		}
-		$fscheck .= $partition['part'];
+		$fscheck .= "<a class='info inactive'>".$partition['part']."<span>"._('Partition')." ".$partition['part']." (".basename($device).")</span></a>";
 
 		if ($mounted && is_file($cmd)) {
 			if (! $disabled) {
 				$fscheck .= "<a class='exec info' onclick='openWindowFsck(\"/plugins/".UNASSIGNED_PLUGIN."/include/script.php?device=".$device."&type="._('Done')."\",\"Execute Script\",600,900);'><i class='fa fa-flash partition-script'></i><span>"._("Execute Script as udev simulating a device being installed")."</span></a>";
 			} else {
-				$fscheck .= "<i class='fa fa-flash partition-script'></i>";
+				$fscheck .= inactive_icon("fa fa-flash partition-script", _("Execute Script").": ".(busy_reason($partition) ?: _("not available for this disk")));
 			}
 		} else if ($mounted) {
-			$fscheck 	.= "<i class='fa fa-flash partition-script'></i>";
+			$fscheck 	.= inactive_icon("fa fa-flash partition-script", _("Execute Script").": ".($cmd ? _("the script file was not found, check it in Device Settings") : _("no device script is set, add one in Device Settings")));
 		}
 
 		/* Add remove partition icon if destructive mode is enabled. */
@@ -134,7 +194,7 @@ function render_partition($disk, $partition, $disk_line = false) {
 		if ($cmd) {
 			$mpoint			.= "<a class='info' href='/Main/ScriptLog?s=".$partition['serial']."&p=".$partition['part']."'><i class='fa fa-align-left partition-log'></i><span>"._("View Device Script Log")."</span></a>";
 		} else {
-			$mpoint			.= "<i class='fa fa-align-left partition-log' disabled></i>";
+			$mpoint			.= inactive_icon("fa fa-align-left partition-log", _("View Device Script Log").": "._("no device script is set, add one in Device Settings"));
 		}
 
 		$mount_point		= basename($partition['mountpoint']);
@@ -279,7 +339,7 @@ function render_partition($disk, $partition, $disk_line = false) {
 						$file_system_check = (($fstype != "btrfs") && ($fstype != "zfs")) ? _('File System Check') : _('File System Scrub');
 						$fscheck	= "<a class='exec info' onclick='openWindowFsck(\"/plugins/".UNASSIGNED_PLUGIN."/include/fsck.php?device=".$z['device']."&fs=".$fstype."&luks=".$z['device']."&serial=".$z['volume']."&mountpoint=".htmlspecialchars($z['mountpoint'])."&check_type=ro&type="._('Done')."\",\"Check filesystem\",600,900);'><i class='fa fa-check zfs-volume-hdd'></i><span>".$file_system_check."</span></a>";
 					} else {
-						$fscheck	= "<i class='fa fa-check zfs-volume-hdd'></i></a>";
+						$fscheck	= inactive_icon("fa fa-check zfs-volume-hdd", fscheck_reason($z, $fstype, $disk));
 					}
 
 					if ($z['mounted']) {
@@ -814,7 +874,7 @@ switch ($_POST['action']) {
 				if ($mount['command']) {
 					$o_remotes	.= "<a class='info' href='/Main/ScriptLog?d=".$mount['device']."'><i class='fa fa-align-left samba-log'></i><span>"._("View SMB Script Log")."/"._("View NFS Script Log")."</span></a>";
 				} else {
-					$o_remotes	.= "<i class='fa fa-align-left samba-log'></i>";
+					$o_remotes	.= inactive_icon("fa fa-align-left samba-log", _("View SMB Script Log")."/"._("View NFS Script Log").": "._("no script is set, add one in the share's settings"));
 				}
 
 				if (($mounted) && ($is_alive) && ($is_available) && (! $is_mounting) && (! $is_unmounting)) {
@@ -962,7 +1022,7 @@ switch ($_POST['action']) {
 				if ($mount['command']) {
 					$o_remotes .= "<a class='info' href='/Main/ScriptLog?i=".$mount['device']."'><i class='fa fa-align-left samba-log'></i><span>"._("View ISO File Script Log")."</span></a>";
 				} else {
-					$o_remotes .= "<i class='fa fa-align-left samba-log' disabled></i>";
+					$o_remotes .= inactive_icon("fa fa-align-left samba-log", _("View ISO File Script Log").": "._("no script is set, add one in the ISO file's settings"));
 				}
 
 				if ((! $is_mounting) && (! $is_unmounting) && ($mounted)) {
