@@ -1894,7 +1894,6 @@ function do_mount($info) {
 
 	/* Mount a luks encrypted disk device. */
 	} else if ($info['fstype'] == "crypto_LUKS") {
-		$fstype		= part_fs_type($info['device'], true);
 		$mounted	= $info['mounted'];
 		if (! $mounted) {
 			$luks		= basename($info['device']);
