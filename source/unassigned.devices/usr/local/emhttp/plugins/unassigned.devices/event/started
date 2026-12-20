@@ -6,4 +6,11 @@ if [ -z ${DOCROOT} ];then
 fi
 
 # Run network check and automount of remote shares in the background
-${DOCROOT}/plugins/unassigned.devices/scripts/rc.started & disown
+# Don't let it keep the event output open, or the array start waits for it to finish
+# Pass on the last array stop, so the mount can tell if the array is stopped while it waits
+export UD_ARRAY_STOP="$(cat /tmp/unassigned.devices/array_stop 2>/dev/null)"
+
+# Mark that the array was started after that stop, so an older mount does not unmount its share
+cp /tmp/unassigned.devices/array_stop /tmp/unassigned.devices/array_start 2>/dev/null
+
+${DOCROOT}/plugins/unassigned.devices/scripts/rc.started </dev/null &>/dev/null & disown

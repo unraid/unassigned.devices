@@ -5,6 +5,12 @@ if [ -z ${DOCROOT} ];then
 	DOCROOT="/usr/local/emhttp"
 fi
 
+# Mark this array stop so an auto mount of remote shares that is still waiting does not mount them
+cat /proc/sys/kernel/random/uuid > /tmp/unassigned.devices/array_stop
+
+# Stop waiting for the network so remote shares are not mounted after the array stops
+pkill -f "^/bin/bash .*/unassigned\.devices/scripts/rc\.started$"
+
 # Set status that the array is shutting down
 touch /tmp/unassigned.devices/shut_down
 
