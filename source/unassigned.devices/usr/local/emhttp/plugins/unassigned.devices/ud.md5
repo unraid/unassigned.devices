@@ -46,7 +46,7 @@ c6f82243a5d86242d36f1d62c858113d  ./include/script.php
 85c9f6d9ce1f789729aa32b70c249fc6  ./scripts/mkmbr.sh
 522b8e42a267d0a950c86961a089eae0  ./scripts/rc.settings
 48f9a8b4c558ede95fe35e80c3cdc095  ./scripts/rc.started
-f8ce2c6baeca820f16205d2a2891bf4b  ./scripts/rc.unassigned
+466b837cf03adb25858efb6f6f782057  ./scripts/rc.unassigned
 d14e43cfd7d76f624ea9c0dbdb03ba88  ./scripts/ud_diagnostics
 dc69c8def873fd7b82ea1279cf159da3  ./scripts/update.php
 100c0408ab44d3b58bffad27a99f6416  ./udev/99_persistent_unassigned.rules

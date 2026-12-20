@@ -217,6 +217,9 @@ function unassigned_mount() {
 		$array_stop			= getenv("UD_ARRAY_STOP");
 		$array_stop			= ($array_stop === false) ? trim(@file_get_contents($array_stop_file) ?: "") : $array_stop;
 
+		/* Don't pass this on to device scripts. */
+		putenv("UD_ARRAY_STOP");
+
 		/* Get the remote share mount wait delay from the UD settings. */
 		$remote_share_wait	= (int) get_config("Config", "remote_share_wait");
 		$remote_share_wait	= ($remote_share_wait > 5) ? $remote_share_wait : 5;
@@ -250,7 +253,11 @@ function unassigned_mount() {
 					}
 
 					/* If remote share is already mounting or unmounting, skip to the next one. */
-					if (($attempts == 0) && ($info['mounting']) || ($info['unmounting'])) {
+					if (($info['mounting']) || ($info['unmounting'])) {
+						/* Another mount of this share may still fail, so check it again on the next try. */
+						if ($info['mounting']) {
+							$result	= "failure";
+						}
 						continue;
 					}
 
@@ -272,11 +279,13 @@ function unassigned_mount() {
 					$mount_device = basename($info['ip'])."_".basename($info['path']);
 
 					/* Create mounting status file. */
-					addFile(sprintf($paths['mounting'], $mount_device));
+					$mounting_file	= sprintf($paths['mounting'], $mount_device);
+					addFile($mounting_file);
 
 					/* See if the mountpoint is a duplicate reserved, share, or UD name. Don't mount if a duplicate.*/
 					if (! check_for_duplicate_share($info['device'], basename($info['mountpoint']), true)) {
 						unassigned_log("Remote Share '".$info['device']."' cannot be mounted.");
+						removeFile($mounting_file);
 
 						/* Execute device script with error mounting action. */
 						execute_script($info, "ERROR_MOUNT");
@@ -300,10 +309,9 @@ function unassigned_mount() {
 							add_nfs_share($info['mountpoint']);
 
 							/* Update the samba mount status. */
-							foreach (get_samba_mounts() as $info) {
-								$device = $info['device'];
-								if ( $DEVNAME == $device ) {
-									export_disk($info, true);
+							foreach (get_samba_mounts() as $share) {
+								if ( $device == $share['device'] ) {
+									export_disk($share, true);
 									break;
 								}
 							}
@@ -318,6 +326,16 @@ function unassigned_mount() {
 						execute_script($info, "ERROR_MOUNT");
 
 						$result	= "failure";
+					}
+
+					/* This share is done.  Unmounting skips a share that is still marked as mounting. */
+					removeFile($mounting_file);
+
+					/* If the array was stopped while this share was being mounted, it was not unmounted with the others. */
+					if ( (($DEVNAME == "auto") || ($DEVNAME == "autoshares")) && (trim(@file_get_contents($array_stop_file) ?: "") !== $array_stop) ) {
+						unassigned_log("The array was stopped.  Unmounting Remote Share '".$device."'.");
+						exec(DOCROOT."/plugins/unassigned.devices/scripts/rc.unassigned umount ".escapeshellarg($device)." >/dev/null 2>&1");
+						break 2;
 					}
 				}
 			}
@@ -977,6 +995,17 @@ function addFile($file) {
 
 	/* Give things a chance to settle.  This gives the pageRefresh a chance to catch up. */
 	usleep(250 * 1000);
+}
+
+/* Remove a state file before the operation is done. */
+function removeFile($file) {
+	global $remove;
+
+	/* Use the same name as addFile(). */
+	$file	= dirname($file)."/".safe_name(basename($file), true, true);
+
+	@unlink($file);
+	$remove	= array_diff($remove, [$file]);
 }
 
 /* Update json mounted disk status. */
