@@ -41,6 +41,7 @@ $protocol				= "";
 $enable_encrypt			= "";
 $ntfs3_driver			= "";
 $compress_option		= "";
+$compress_fs			= false;
 $disk_device			= false;
 $samba_device			= false;
 $iso_device				= false;
@@ -123,6 +124,12 @@ if (isset($_GET['s'])) {
 	}
 	$ntfs3_driver		= get_config($ud_device, "ntfs3_driver.".$partition);
 	$compress_option	= get_config($ud_device, "compress_option.".$partition);
+
+	/* The file system on an encrypted disk is not known until it is opened, so the compression type is set when it is mounted. */
+	$compress_fs		= in_array($fstype, ["btrfs", "zfs", "crypto_LUKS"]);
+	if (($fstype == "crypto_LUKS") && ($compress_option)) {
+		$compress_option	= "zlib";
+	}
 } else if (isset($_GET['d'])) {
 	/* Remote shares. */
 	$samba_device		= true;
@@ -410,11 +417,11 @@ _(Use the NTFS3 Driver)_?
 :end
 <?endif;?>
 
-<?if (($disk_setting) && (($fstype == "btrfs") || ($fstype == "zfs")) && (! $mounted)):?>
+<?if (($disk_setting) && ($compress_fs) && (! $mounted)):?>
 _(Mount with compress option)_?
 : <select name="#compress_option" size="1">
 	<?=mk_option($compress_option, "", "_(No)_");?>
-<?if ($fstype == "btrfs"):?>
+<?if ($fstype != "zfs"):?>
 	<?=mk_option($compress_option, "zlib", "Yes");?>
 <?else:?>
 	<?=mk_option($compress_option, "lz4", "Yes");?>
@@ -422,9 +429,9 @@ _(Mount with compress option)_?
 	</select>
 <?endif;?>
 
-<?if (($disk_setting) && (($fstype == "btrfs") || ($fstype == "zfs")) && (! $mounted)):?>
+<?if (($disk_setting) && ($compress_fs) && (! $mounted)):?>
 :compress_option_plug:
-> Select 'Yes' to mount a BTRFS or ZFS disk with the compress option.  Compression for BTRFS is 'zlib' and for ZFS is 'lz4'.
+> Select 'Yes' to mount a BTRFS or ZFS disk with the compress option.  Compression for BTRFS is 'zlib' and for ZFS is 'lz4'.  On an encrypted disk this only applies if the encrypted file system is BTRFS or ZFS.
 :end
 <?endif;?>
 
@@ -779,7 +786,7 @@ _(User Script)_:
 			}));
 			<?php endif; ?>
 
-			<?if (($disk_setting) && (($fstype == "btrfs") || ($fstype == "zfs")) && (! $mounted)):?>
+			<?if (($disk_setting) && ($compress_fs) && (! $mounted)):?>
 			requests.push($.ajax({
 				url: UDURL,
 				type: 'POST',

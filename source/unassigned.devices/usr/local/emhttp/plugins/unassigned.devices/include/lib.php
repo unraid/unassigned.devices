@@ -2009,7 +2009,8 @@ function do_mount_local($info) {
 				$file_system	= part_fs_type($mapper);
 
 				if ($file_system != "zfs") {
-					$params	= get_mount_params($file_system, $device, $ro);
+					/* The compression type depends on the encrypted file system.  This is only used for btrfs. */
+					$params	= get_mount_params($file_system, $device, $ro, ($compression ? "zlib" : ""));
 					if ($file_system) {
 						$cmd = "/sbin/mount -t ".escapeshellarg($file_system)." -o $params ".escapeshellarg($dev)." ".escapeshellarg($dir);
 					} else {
@@ -2024,7 +2025,9 @@ function do_mount_local($info) {
 						$o = trim(shell_exec("/usr/sbin/zpool import -N ".escapeshellarg($pool_name)." 2>&1") ?? "");
 						if (!$o) {
 							exec("/usr/sbin/zfs set mountpoint=".escapeshellarg($dir)." ".escapeshellarg($pool_name)." 2>/dev/null");
-							exec("/usr/sbin/zfs set mountpoint=".escapeshellarg($dir)." ".escapeshellarg($pool_name)." 2>/dev/null");
+							if ($compression) {
+								exec("/usr/sbin/zfs set compression=lz4 ".escapeshellarg($pool_name)." 2>/dev/null");
+							}
 						} else {
 							/* Log the warning with the message */
 							$o	= str_replace("\t", '', $o);
