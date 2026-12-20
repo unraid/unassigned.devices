@@ -112,26 +112,9 @@ function is_server_online($server, $protocol, $log = false) {
 			}
 		}
 
-		/* Confirm the remote server is actually serving NFS shares. */
-		if (($protocol == "NFS") && ($is_alive)) {
-			/* Check for NFS shares available on the remote server. */
-			$output	= trim(shell_exec("/usr/sbin/showmount -e ".escapeshellarg($server)." 2>/dev/null") ?? "");
-
-			/* See if showmount is outputting results. */
-			if (! $output) {
-				$is_alive	= false;
-			}
-
-			/* Show results of the showmount test. */
-			if ($remote_test) {
-				/* Check that there are NFS mounts available on the remote server. */
-				if ($output) {
-					echo("The 'showmount -e' command results:\n".$output.($output ? "\n" : ""));
-				} else {
-					echo("The 'showmount -e' command is not showing remote NFS shares\n");
-				}
-			}
-		}
+		/* NFSv4 does not require mountd or rpcbind.  Port reachability allows a
+		 * mount attempt; the mount and filesystem access checks validate the share.
+		 * Do not make showmount or rpcinfo a prerequisite for mounting. */
 
 		/* Get the number of pings we've checked since it went offline. */
 		$no_pings		= $ping_status[$name]['no_pings'] ?? 0;
@@ -152,11 +135,7 @@ function is_server_online($server, $protocol, $log = false) {
 		/* When the server first goes offline, log a message. */
 		if ($was_alive != $is_alive) {
 			if (! $is_alive) {
-				if ($protocol == "NFS") {
-					unassigned_log("Remote server '".$server."' appears to be offline; check NFS configuration.");
-				} else {
-					unassigned_log("Remote server '".$server."' port '".$port."' is not open; server appears to be offline.");
-				}
+				unassigned_log("Remote server '".$server."' port '".$port."' is not open; server appears to be offline.");
 			}
 
 			$changed = true;
@@ -198,12 +177,23 @@ function ping_servers() {
 	}
 }
 
+/* Show the exports listed by the remote server.  This is information only, NFSv4 servers may not have a list. */
+function showNFSExports($server) {
+	$output = trim(timed_exec(5, "/usr/sbin/showmount -e ".escapeshellarg($server)." 2>/dev/null") ?? "");
+
+	if (($output) && ($output !== "command timed out")) {
+		echo "The 'showmount -e' command results:\n".$output."\n";
+	} else {
+		echo "The server did not list its exports; this is normal for a server that only offers NFSv4\n";
+	}
+}
+
 /* Function to get supported NFS versions */
 function getSupportedNFSVersions($server) {
 	$rc	= false;
 
-	/* Fetch and trim the output from rpcinfo */
-	$output = trim(shell_exec("/sbin/rpcinfo -p ".escapeshellarg($server)." | grep nfs"));
+	/* RPC registrations are optional diagnostics, not a prerequisite for NFSv4. */
+	$output = trim(timed_exec(5, "/sbin/rpcinfo -p ".escapeshellarg($server)." 2>/dev/null") ?? "");
 
 	/* Parse the output to display supported NFS versions */
 	$nfs_versions = [];
@@ -211,11 +201,11 @@ function getSupportedNFSVersions($server) {
 
 	foreach ($lines as $line) {
 		/* Split each line by whitespace */
-		$parts = preg_split('/\s+/', $line);
+		$parts = preg_split('/\s+/', trim($line));
 
 		/* Check if the line contains the expected data */
-		if (count($parts) >= 3 && $parts[1] === '100003') { // 100003 indicates the NFS program
-			$version = $parts[2];
+		if (count($parts) >= 3 && $parts[0] === '100003') { // 100003 indicates the NFS program
+			$version = $parts[1];
 			$nfs_versions[$version] = true; // Use a key for unique versions
 		}
 	}
@@ -223,11 +213,11 @@ function getSupportedNFSVersions($server) {
 	/* Display the supported NFS versions */
 	if (!empty($nfs_versions)) {
 		ksort($nfs_versions, SORT_NATURAL);
-		echo "NFS versions available: " . implode(", ", array_keys($nfs_versions)) . "\n";
+		echo "NFS versions advertised by rpcbind: " . implode(", ", array_keys($nfs_versions)) . "\n";
 
 		$rc	= true;
 	} else {
-		echo "Cannot determine the NFS versions on Remote Server\n";
+		echo "Cannot determine NFS versions from rpcbind; this does not rule out NFSv4 access\n";
 	}
 
 	return($rc);
@@ -359,9 +349,10 @@ switch ($COMMAND) {
 				}
 
 				echo("\nTesting NFS...\n");
-				is_server_online($server, "RPC", true);
-				if ((is_server_online($server, "NFS", true)) && (getSupportedNFSVersions($server))) {
-					echo("** Remote Server is online for NFS\n");
+				if (is_server_online($server, "NFS", true)) {
+					echo("** Remote Server is online for NFS; mount a share to verify access to it\n");
+					showNFSExports($server);
+					getSupportedNFSVersions($server);
 				} else {
 					echo("** Remote Server is not online for NFS\n");
 				}
