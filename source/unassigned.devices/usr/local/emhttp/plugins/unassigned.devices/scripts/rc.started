@@ -7,11 +7,20 @@ fi
 
 logger "Mounting 'Auto Mount' Remote Shares..." -t "unassigned.devices"
 
-# Wait until the network is ready
-seconds=0
-while [ $seconds -le 120 ]; do
+# Seconds since boot.  Unlike the clock, this does not change when the time is set.
+uptime_seconds() {
+	local up
+	read -r up _ < /proc/uptime
+	echo "${up%%.*}"
+}
+
+# Wait up to 120 seconds for the network to be ready
+gateway_up="no"
+wait_until=$(( $(uptime_seconds) + 120 ))
+while [ "$(uptime_seconds)" -lt "$wait_until" ]; do
 	gateway=$(route -n | awk '/^0.0.0.0/ {print $2; exit}')
 	if [ -n "$gateway" ] && [ "$(ping -q -n -c 1 -W 1 "$gateway" | awk -F, '/received/ {print $2}' | awk '{print $1}')" -eq 1 ]; then
+		gateway_up="yes"
 		break
 	fi
 	sleep 1.0
@@ -22,7 +31,7 @@ if [ -z "$gateway" ]; then
 	logger "Cannot 'Auto Mount' Remote Shares. Network not available!" -t "unassigned.devices"
 else
 	# If the network check did not time out, then move on
-	if [ $seconds -le 120 ]; then
+	if [ "$gateway_up" == "yes" ]; then
 		logger "Using Gateway '$gateway' for Remote Shares." -t "unassigned.devices"
 	else
 		logger "Gateway '$gateway' is not responding to a ping!" -t "unassigned.devices"
