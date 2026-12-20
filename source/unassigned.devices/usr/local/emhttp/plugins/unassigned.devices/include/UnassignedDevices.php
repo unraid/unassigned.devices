@@ -129,8 +129,8 @@ function fscheck_reason($device, $fstype, $disk) {
 		$reason	= _('not available, the file system type could not be confirmed');
 	} else if ($device['disable_mount']) {
 		$reason	= _('not available, the mount button is turned off in the settings');
-	/* An unmounted partition is mounted with the mount button of the disk. */
-	} else if ((! $device['mounted']) && (($disk['not_unmounted']) || ($disk['not_udev']) || (! $disk['ud_device']))) {
+	/* An unmounted partition is mounted with the mount button of the disk.  A ZFS volume has its own button. */
+	} else if ((! $device['mounted']) && ($device['fstype'] != "zvol") && (($disk['not_unmounted']) || ($disk['not_udev']) || (! $disk['ud_device']))) {
 		$reason	= _('not available, the disk cannot be mounted right now');
 	} else if ($scrub) {
 		$reason	= _('mount it first, btrfs and ZFS are scrubbed while mounted');
