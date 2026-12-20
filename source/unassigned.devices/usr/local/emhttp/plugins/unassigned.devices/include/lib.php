@@ -143,7 +143,7 @@ if (! isset($var)){
 $default_tld	= "LOCAL";
 $local_tld		= (isset($var['LOCAL_TLD']) && ($var['LOCAL_TLD'])) ? strtoupper(trim($var['LOCAL_TLD'])) : $default_tld;
 
-/* Array of devices, mount points, and read only status taken from the /proc/mounts file. */
+/* Array of devices, mount points, read only status, and file systems taken from the /proc/mounts file. */
 $mounts			= null;
 
 /* Array of devices and file system type taken from lsblk. */
@@ -1348,8 +1348,8 @@ function timed_exec($timeout, $cmd, $silent = false) {
 	return $out;
 }
 
-/* Find the file system type of a partition. */
-function part_fs_type($dev) {
+/* Find the file system type of a partition.  Set $probe to read it from a luks device when lsblk doesn't know it. */
+function part_fs_type($dev, $probe = false) {
 	global $lsblk_file_types;
 
 	/* Get the file system types from lsblk and cache for later use. */
@@ -1378,6 +1378,15 @@ function part_fs_type($dev) {
 
 	/* Set $rc to the file system type or "luks" if not found. */
 	$luks		= (strpos($dev, "/dev/mapper/") !== false);
+
+	/* lsblk may not know the file system of a luks device that was just opened.  Read it from the device instead. */
+	if (($probe) && (! $file_type) && ($luks) && (file_exists($dev))) {
+		$file_type	= trim(timed_exec(5, "/sbin/blkid -p -s TYPE -o value ".escapeshellarg($dev)." 2>/dev/null", true));
+		if ($file_type) {
+			$lsblk_file_types[$dev]	= $file_type;
+		}
+	}
+
 	$rc			= ($file_type === "zfs_member") ? "zfs" : ($file_type ? $file_type : ($luks ? "luks" : ""));
 
 	return $rc;
@@ -1727,13 +1736,13 @@ function is_sd_device($dev) {
 function is_mounted($dev, $dir = "", $update = true) {
 	global $mounts;
 
-	/* Create a global array of device, mount point, and read only status from /proc/mounts. */
+	/* Create a global array of device, mount point, read only status, and file system from /proc/mounts. */
 	$rc_dev		= ($dir) ? (! $dev) : false;
 	$rc_dir		= ($dev) ? (! $dir) : false;
 
 	/* See if we need to load the /proc/mounts file to memory. */
 	if ((! isset($mounts)) || ($update)) {
-		$mount				= timed_exec(1, "/bin/awk -F'[, ]' '{print $1 \",\" $2 \",\" $4}' /proc/mounts 2>/dev/null", true);
+		$mount				= timed_exec(1, "/bin/awk -F'[, ]' '{print $1 \",\" $2 \",\" $4 \",\" $3}' /proc/mounts 2>/dev/null", true);
 		$escapeSequences	= array("\\040");
 		$replacementChars	= array(" ");
 		$mount				= str_replace($escapeSequences, $replacementChars, $mount);
@@ -1744,14 +1753,15 @@ function is_mounted($dev, $dir = "", $update = true) {
 
 		/* Break down each line into the key (mount point) and values (device and read only). */
 		foreach ($lines as $line) {
-			$parts = explode(',', $line, 3);
-			if (count($parts) === 3) {
+			$parts = explode(',', $line, 4);
+			if (count($parts) === 4) {
 				$device							= trim($parts[0]);
 				$mount_point					= trim($parts[1]);
 				$read_only						= trim($parts[2]);
 
 				$new_mounts[$mount_point]['device']		= $device;
 				$new_mounts[$mount_point]['read_only']	= ($read_only == "ro");
+				$new_mounts[$mount_point]['fstype']		= trim($parts[3]);
 			}
 		}
 
@@ -1784,6 +1794,13 @@ function is_mounted_read_only($dir) {
 	$rc		= $mounts[$dir]['read_only'] ?? false;
 
 	return ($rc);
+}
+
+/* Get the file system of a mount point. */
+function mounted_fs_type($dir) {
+	global $mounts;
+
+	return $mounts[$dir]['fstype'] ?? "";
 }
 
 /* Get the mount parameters based on the file system. */
@@ -1877,7 +1894,6 @@ function do_mount($info) {
 
 	/* Mount a luks encrypted disk device. */
 	} else if ($info['fstype'] == "crypto_LUKS") {
-		$fstype		= part_fs_type($info['device']);
 		$mounted	= $info['mounted'];
 		if (! $mounted) {
 			$luks		= basename($info['device']);
@@ -2006,13 +2022,17 @@ function do_mount_local($info) {
 				$mapper			= $info['device'];
 
 				/* Now that the luks device is opened, we can get the file system. */
-				$file_system	= part_fs_type($mapper);
+				$file_system	= part_fs_type($mapper, true);
+
+				/* "luks" means the file system was not found.  It is not a mount type, so let mount detect the file system. */
+				$file_system	= ($file_system == "luks") ? "" : $file_system;
 
 				if ($file_system != "zfs") {
 					$params	= get_mount_params($file_system, $device, $ro);
 					if ($file_system) {
 						$cmd = "/sbin/mount -t ".escapeshellarg($file_system)." -o $params ".escapeshellarg($dev)." ".escapeshellarg($dir);
 					} else {
+						unassigned_log("Warning: Cannot determine the file system of '".$dev."'.  Mounting with default options.");
 						$cmd = "/sbin/mount -o $params ".escapeshellarg($dev)." ".escapeshellarg($dir);
 					}
 				} else {
@@ -4034,6 +4054,12 @@ function get_partition_info($dev) {
 		/* If the partition doesn't have a file system, it can't possibly be mounted by UD. */
 		$partition['mounted']			= ((! $partition['pass_through']) && ($partition['fstype'])) ? is_mounted("", $partition['mountpoint'], false) : false;
 
+		/* If lsblk doesn't know the file system of a mounted luks device, use the mounted file system.  Don't read the disk on every page refresh. */
+		if (($partition['mounted']) && ($partition['file_system'] == "luks")) {
+			$mounted_fs					= mounted_fs_type($partition['mountpoint']);
+			$partition['file_system']	= (($mounted_fs) && (strpos($mounted_fs, "fuse") !== 0)) ? $mounted_fs : $partition['file_system'];
+		}
+
 		/* is the partition mounted read only. */
 		$partition['part_read_only']	= ($partition['mounted']) ? is_mounted_read_only($partition['mountpoint']) : false;
 
@@ -4285,6 +4311,29 @@ function check_for_duplicate_share($dev, $mountpoint, $mounting = false) {
 	return $rc;
 }
 
+/* Rename the zfs pool on a device that is not mounted.  Use the pool id, because another pool can have the same name. */
+function rename_zfs_pool($dev, $new_name) {
+	$pool_name	= MiscUD::zfs_pool_name($dev);
+	$pool_id	= $pool_name ? trim(shell_exec("/usr/sbin/zpool import -d ".escapeshellarg($dev)." 2>/dev/null | /usr/bin/awk '$1 == \"id:\" {print $2; exit}'") ?? "") : "";
+	if (! $pool_id) {
+		unassigned_log("Warning: Cannot determine Pool Name of '".$dev."'");
+		return;
+	}
+
+	$output	= [];
+	$rc		= 0;
+	exec("/usr/sbin/zpool import -N ".escapeshellarg($pool_id)." ".escapeshellarg($new_name)." 2>&1", $output, $rc);
+
+	/* If the import failed, a pool with the new name is not the one on this device. */
+	if ($rc) {
+		unassigned_log("Warning: Cannot rename pool '".$pool_name."' to '".$new_name."': ".implode(" ", $output));
+		return;
+	}
+	sleep(1);
+
+	shell_exec("/usr/sbin/zpool export ".escapeshellarg($new_name));
+}
+
 /* Change disk mount point and update the physical disk label. */
 function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 	global $paths, $var;
@@ -4293,6 +4342,14 @@ function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 
 	if ($mountpoint) {
 		$rc = check_for_duplicate_share($dev, $mountpoint);
+
+		/* Don't use the name of another encrypted device that is already open. */
+		$mapper_dev	= "/dev/mapper/".safe_name(basename($mountpoint));
+		if (($rc) && ($fstype == "crypto_LUKS") && (file_exists($mapper_dev))) {
+			unassigned_log("Error: Cannot change the mount point of device '".$dev."', '".$mapper_dev."' is already in use.");
+			$rc = false;
+		}
+
 		if ($rc) {
 			$old_mountpoint	= basename(get_config($serial, "mountpoint.{$partition}"));
 			$mountpoint		= $paths['usb_mountpoint']."/".$mountpoint;
@@ -4309,14 +4366,7 @@ function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 
 				case 'zfs';
 					/* Change the pool name. */
-					$pool_name	= MiscUD::zfs_pool_name($dev);
-					shell_exec("/usr/sbin/zpool export ".escapeshellarg($pool_name));
-					sleep(1);
-
-					shell_exec("/usr/sbin/zpool import -N ".escapeshellarg($pool_name)." ".escapeshellarg($mountpoint));
-					sleep(1);
-
-					shell_exec("/usr/sbin/zpool export ".escapeshellarg($mountpoint));
+					rename_zfs_pool($dev, $mountpoint);
 					break;
 
 				case 'ntfs';
@@ -4369,30 +4419,21 @@ function change_mountpoint($serial, $partition, $dev, $fstype, $mountpoint) {
 						unassigned_log("Change disk label luksOpen error: ".$o);
 						$rc = false;
 					} else {
-						switch (part_fs_type("/dev/mapper/".$mapper)) {
+						$mapper_dev	= "/dev/mapper/".$mapper;
+						switch (part_fs_type($mapper_dev, true)) {
 							case "btrfs":
 								/* btrfs label change. */
-								timed_exec(20, "/sbin/btrfs filesystem label ".escapeshellarg($mapper)." ".escapeshellarg($mountpoint)." 2>/dev/null");
+								timed_exec(20, "/sbin/btrfs filesystem label ".escapeshellarg($mapper_dev)." ".escapeshellarg($mountpoint)." 2>/dev/null");
 								break;
 
 							case "xfs":
 								/* xfs label change. */
-								timed_exec(20, "/usr/sbin/xfs_admin -L ".escapeshellarg($mountpoint)." ".escapeshellarg($mapper)." 2>/dev/null");
+								timed_exec(20, "/usr/sbin/xfs_admin -L ".escapeshellarg($mountpoint)." ".escapeshellarg($mapper_dev)." 2>/dev/null");
 								break;
 
 							case "zfs":
 								/* Change the pool name. */
-								$pool_name	= MiscUD::zfs_pool_name($dev);
-								shell_exec("/usr/sbin/zpool export ".escapeshellarg($pool_name));
-								sleep(1);
-
-								shell_exec("/usr/sbin/zpool import -N ".escapeshellarg($pool_name)." ".escapeshellarg($mountpoint));
-								sleep(1);
-
-								shell_exec("/usr/sbin/cryptsetup luksUUID --uuid=".escapeshellarg($mountpoint)." ".$mapper);
-								sleep(1);
-
-								shell_exec("/usr/sbin/zpool export ".escapeshellarg($mountpoint));
+								rename_zfs_pool($mapper_dev, $mountpoint);
 								break;
 
 							default:
@@ -4518,7 +4559,7 @@ function change_UUID($dev) {
 		} else {
 			/* Get the crypto luks file system. */
 			$mapper_dev = "/dev/mapper/".$mapper;
-			switch (part_fs_type($mapper_dev)) {
+			switch (part_fs_type($mapper_dev, true)) {
 				case "xfs":
 					/* Change the xfs UUID. */
 					$rc = timed_exec(10, "/usr/sbin/xfs_admin -U generate ".escapeshellarg($mapper_dev));
