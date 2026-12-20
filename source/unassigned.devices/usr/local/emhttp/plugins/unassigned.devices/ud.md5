@@ -1,4 +1,5 @@
-e8e641aaca456ccb5871ccc163a99294  ./DeviceSettings.page
+9f8a527b7254dbc8d71bc9d984a03021  ./DeviceSettings.page
+e8e641aaca456ccb5871ccc163a99294  ./EditDeviceSettings.page
 6c9f26bf35359eb5a2b44715840a6fbb  ./LICENSE.md
 456acd5f24b7ea60a08f051aed536491  ./README.md
 d7337dc052162415b0c1eef226239449  ./ScriptLog.page
@@ -22,8 +23,8 @@ fc71f2657e63cdc61f4447cc7d34b523  ./assets/unassigned.css
 326607042a53fc201de46dbfad5764f1  ./ca.md5
 0b52ca40261dba7fb9292885fd078822  ./default.cfg
 23801ff61bc1ef95336c0216fbaa0aa3  ./event/disks_mounted
-f243e5dbf593ff71b68f2b13ec614259  ./event/started
-f218bb2abca080d2872ab41e269898fb  ./event/stopping_svcs
+7f458d687d21aeaccd1ebba5445d16ba  ./event/started
+6cf3c7c1ff99290be32ff416a75edbe8  ./event/stopping_svcs
 0db461574e8d96587f62be9d09c95304  ./event/svcs_restarted
 d75b14c66a5e78dd8ca440b7926ebcbe  ./icons/disk.png
 6abc87f8f019b69ce84bcb08e60b870e  ./icons/historical.png
@@ -34,7 +35,7 @@ eb398ec6d6ff01a219ace990dc9d4c2e  ./icons/nfs-radio.png
 81a7acf49f55721f5b1b806c8224c8ee  ./icons/scriptlog.png
 9d45a531262d61d17afdaccdb392c6b9  ./icons/smb-radio.png
 80ce8aaf4adfbdda3fb023627be2ecfc  ./icons/smbsettings.png
-3508bc186813bcfb56a934ea6df7567d  ./include/UnassignedDevices.php
+385c318ea6301836de2cee72f794dd2e  ./include/UnassignedDevices.php
 a5288d69de2c083244ff82835e7c7cc5  ./include/fsck.php
 b4703a30c50d5ebfee2bf4b17d10475a  ./include/lib.php
 c6f82243a5d86242d36f1d62c858113d  ./include/script.php
@@ -45,8 +46,8 @@ c6f82243a5d86242d36f1d62c858113d  ./include/script.php
 945ca9a8477398d23d43f52133c27bf9  ./scripts/luks_uuid.sh
 85c9f6d9ce1f789729aa32b70c249fc6  ./scripts/mkmbr.sh
 522b8e42a267d0a950c86961a089eae0  ./scripts/rc.settings
-3eb3131e23557c56dbc4e92d1f2ef419  ./scripts/rc.started
-4fcdfd8af198c595e9b36db07f8569ec  ./scripts/rc.unassigned
+48f9a8b4c558ede95fe35e80c3cdc095  ./scripts/rc.started
+9942f6bbffb9ffa03d3eea5be9f45c03  ./scripts/rc.unassigned
 d14e43cfd7d76f624ea9c0dbdb03ba88  ./scripts/ud_diagnostics
 dc69c8def873fd7b82ea1279cf159da3  ./scripts/update.php
 100c0408ab44d3b58bffad27a99f6416  ./udev/99_persistent_unassigned.rules
