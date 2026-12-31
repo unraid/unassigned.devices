@@ -3006,7 +3006,7 @@ function get_samba_mounts() {
 				}
 
 				/* This is the device that is actually mounted based on the protocol and is used to check mounted status. */
-				$mount['mount_dev']		= ($mount['fstype'] == "nfs") ? $mount['ip'].":".$mount['path'] : (($mount['fstype'] == "cifs") ? "//".$mount['ip']."/".$mount['path'] : $mount['mountpoint']);
+				$mount['mount_dev']		= ($mount['fstype'] == "nfs") ? $mount['ip'].":/".ltrim($mount['path'], "/") : (($mount['fstype'] == "cifs") ? "//".$mount['ip']."/".$mount['path'] : $mount['mountpoint']);
 
 				/* Check for mounting/unmounting state. */
 				$mount_device			= basename($mount['ip'])."_".basename($mount['path']);
