@@ -211,7 +211,7 @@ function unassigned_mount() {
 	}
 
 	/* Mount Remote mounts. */
-	if (strpos($DEVNAME, "//") === 0 || strpos($DEVNAME, ":/") || $DEVNAME == "auto" || $DEVNAME == "autoshares") {
+	if (strpos($DEVNAME, "//") === 0 || strpos($DEVNAME, ":") !== false || $DEVNAME == "auto" || $DEVNAME == "autoshares") {
 		/* The last array stop when this auto mount was started.  It changes if the array is stopped while waiting to mount. */
 		$array_stop_file	= "/tmp/unassigned.devices/array_stop";
 		$array_stop			= getenv("UD_ARRAY_STOP");
@@ -640,7 +640,7 @@ function unassigned_umount() {
 	}
 
 	/* Unmount Remote SMB/NFS mounts. */
-	if (strpos($DEVNAME, "//") === 0 || strpos($DEVNAME, ":/") || $DEVNAME == "auto" || $DEVNAME == "all") {
+	if (strpos($DEVNAME, "//") === 0 || strpos($DEVNAME, ":") !== false || $DEVNAME == "auto" || $DEVNAME == "all") {
 		/* Unmount every samba mount if 'all' unmount. */
 		foreach (get_samba_mounts() as $info) {
 			$device = $info['device'];
